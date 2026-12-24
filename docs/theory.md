@@ -352,3 +352,61 @@ $$ \Rightarrow\quad \dot W-\dot E_{el}-\dot E_s=-\int2(1-d)\,(\mathcal H-\psi^+)
   $E_{\mathcal H}$ (`history`) the balance closes.
 - **Crack jump:** no quasi-static equilibrium path exists. The released energy exceeds the surface energy (in reality it becomes kinetic
   energy), and $W-E_{el}-E_s+E_{\mathcal H}$ increases by a positive amount.
+
+# Phase 4: phase-field fracture at finite strain
+
+## Energy functional
+
+The functional of phase 3 in the reference configuration, with $W(\mathbf F)$ in place of $\psi(\boldsymbol\varepsilon)$:
+
+$$ E(\mathbf u,d)=\int_{\Omega_0}\big[g(d)\,W^+(\mathbf F)+W^-(\mathbf F)\big]\mathrm dV+\int_{\Omega_0}G_c\,\gamma(d,\nabla_{\!X}d)\,\mathrm dV . $$
+
+$G_c$ is an energy per undeformed area and $l$ a length in the undeformed body. With $\mathbf P=g\mathbf P^++\mathbf P^-$ and
+$\mathbf A=g\mathbf A^++\mathbf A^-$ the weak form, the phase-field equation, the element kernel, the history field
+$\mathcal H=\max W^+$ and the energy balance keep their form. The code is therefore the same (`PhaseFieldFracture`, `StaggeredSolver`);
+only the material differs.
+
+Two things are new in the solver. A Newton step is halved while $J\le0$ at a quadrature point; the prescribed displacement is
+then not reached and the iterate does not count as converged. $\mathbf A$ can be indefinite (geometric stiffness), so $\mathbf K$ is
+factorised as $\mathbf L\mathbf D\mathbf L^T$ instead of by Cholesky.
+
+## Plane strain: volumetric split (`VolumetricSplit`)
+
+$$ W^+=\tfrac\mu2(J^{-2/3}I_1-3)+\tfrac K2\langle J-1\rangle_+^2,\qquad W^-=\tfrac K2\langle J-1\rangle_-^2 . $$
+
+*Why this split.*
+- $J<1$ is a volume decrease at any strain, so $W^-$ is objective and needs no eigenvalues. Stress and tangent are those of `NeoHookeanSplit`,
+  with $K$ replaced by 0 for $W^+$ where $J<1$.
+- With $J-1\to\mathrm{tr}\,\boldsymbol\varepsilon$ and $\frac\mu2(J^{-2/3}I_1-3)\to\mu\,\mathbf e:\mathbf e$ it reduces to the Amor split of phase 3.
+- A split in the principal stretches (the analogue of the Miehe split) fails for nearly incompressible material: in uniaxial tension the two
+  transverse stretches are below 1. Their energy would stay undegraded and the crack faces would keep transmitting stress.
+
+*Limits.* As with the Amor split, a crack carries volumetric compression but no shear, and shear under compression still drives it.
+
+## Plane stress: incompressible sheet (`IncompressibleSheet`)
+
+$W=\frac\mu2(I_1-3)-p\,(\det\mathbf F-1)$ in three dimensions. With the in-plane determinant $J$, incompressibility gives $F_{33}=1/J$. The
+pressure follows from $P_{33}=\mu F_{33}-p\,J=0$, i.e. $p=\mu J^{-2}$. Inserted, only the in-plane part remains:
+
+$$ W=\tfrac\mu2(\mathbf F:\mathbf F+J^{-2}-3),\qquad \mathbf P=\mu(\mathbf F-J^{-2}\mathbf G),\qquad
+   A_{iJkL}=\mu\big[\delta_{ik}\delta_{JL}+J^{-2}(2G_{iJ}G_{kL}+G_{iL}G_{kJ})\big] . $$
+
+- The constraint is satisfied exactly by the thickness, without a large bulk modulus. There is no volumetric locking and no local iteration.
+- There is no volumetric energy, so the volumetric split degrades everything: $W^+=W$. If $g$ multiplies the whole energy, $p$ is
+  degraded with it and $F_{33}=1/J$ does not depend on $d$.
+- The sheet has no resistance to closing cracks. It is meant for tension.
+- Small strain: Hooke's law in plane stress with $\nu=\frac12$, i.e. the 2D law without split and $\lambda\to2\mu$.
+
+## Small-strain limit
+
+With $\mathbf u\to\epsilon\mathbf u$ the energy scales with $\epsilon^2$. If $G_c$ is scaled with $\epsilon^2$ too, $d$ does not depend on $\epsilon$ to leading
+order, and the scaled force converges to the phase 3 result with an error $O(\epsilon)$. This is tested through complete fracture.
+
+## Calibration and Griffith's criterion for the rubber sheet
+
+At fixed displacement the energy release rate of the elastic sheet with two notches of length $a$ is
+
+$$ G(a,u)=-\frac1{2t}\frac{\partial U(a,u)}{\partial a} . $$
+
+$U$ and $G$ are proportional to $\mu$. So $\mu$ follows from one loading curve and $G_c=G(a,u_c)$ from the rupture displacement $u_c$ of the same
+test, without any phase-field run. The phase-field result can then be compared with the experiment and with Griffith's criterion $G(a,u)=G_c$.
