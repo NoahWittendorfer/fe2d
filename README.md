@@ -18,9 +18,9 @@ Python 3.11+, also on Windows, inside a virtual environment:
     python benchmarks/phasefield_1d.py
     python benchmarks/notched_tension.py   # about 10 min
     python benchmarks/fracture_studies.py  # about 20 min
-    python benchmarks/notched_shear.py     # SHEARTIME
-    python benchmarks/shear_studies.py     # STUDYTIME, needs the CSV of notched_shear.py
-    python -m pytest -m slow             # SLOWTIME
+    python benchmarks/notched_shear.py     # about 1 h
+    python benchmarks/shear_studies.py     # about 45 min, needs the CSV of notched_shear.py
+    python -m pytest -m slow             # 2 to 4 min
 
 ## Results
 
@@ -73,7 +73,10 @@ Displacements for Cook's membrane with T3, Q4 and Q8 also agree with scikit-fem 
 | the same, displacement at the peak | 0.00555 mm | 0.00565 mm | +1.8 % | as above |
 | Notched plate, tension, Amor / Miehe split: peak force | 0.7012 kN | 0.6983 / 0.7118 kN | -0.4 / +1.5 % | as above |
 | Notched plate, tension: surface energy of the crack per length / Gc | 1.10 | 1.097 | -0.2 % | 1 + h/(2l) |
-SHEARROWS
+| Notched plate, shear, Miehe split: peak force | 0.5312 kN | 0.5194 kN | -2.2 % | as above |
+| the same, whole curve up to 0.0134 mm, converged passes | - | rms difference 6.9 % of the peak | see below | as above |
+| the same, one-pass scheme with steps of 0.01 um | 0.5312 kN | 0.5311 kN, rms difference 1.5 % | 0.0 % | as above |
+| Notched plate, shear, Amor split / no split: peak force | 0.5312 kN | 0.4728 / 0.4763 kN | -11.0 / -10.3 % | as above; the source does not state its split |
 
 Studies on the notched plate in tension (no split, base case l = 0.015 mm, h = l/5, peak 0.6979 kN):
 
@@ -85,7 +88,17 @@ Studies on the notched plate in tension (no split, base case l = 0.015 mm, h = l
 | largest step (base 0.2 um) | 0.05 um | 0.0 % |
 | one-pass scheme, step | 0.1, 0.02, 0.005 um | +10.7 %, +3.0 %, +0.9 % |
 
-SHEARSTUDY
+The notched plate in shear, Miehe split (base case l = 0.015 mm, h = l/5):
+
+- **Up to crack initiation** (0.0085 mm) the curve agrees with the reference (rms 0.9 % of the peak). **After it** the converged force is lower,
+  by up to 19 % at 0.0113 mm, and 21 % at the last force drop. The tolerance is not the cause: 1e-3 and 1e-4 differ by
+  0.4 % rms (h = l/3), and by up to 7 % only where a sudden force drop shifts slightly.
+- **Mesh:** h = l/3 and l/2 lie closer to the reference, but only because their discrete toughness is 17 % and 25 % too high. Scaled
+  with sqrt(1 + h/(2l)) the three curves agree within 2 % rms, 7 % at most (right panel of the figure).
+- **Scheme:** the one-pass scheme with steps of 0.01 um reproduces the whole reference curve. The difference between the converged solution and
+  the reference is as large as the error of the one-pass scheme at that step. Whether the paper used this step is **not verified**.
+- **Crack path:** with the Miehe and Amor splits the crack grows down to the right, into the tensile region. Without a split tension and compression
+  are equivalent, and the crack takes either of the two mirrored paths, here the unphysical one. Mirroring the mesh mirrors the crack.
 
 ![1D solutions](benchmarks/results/phasefield_1d.png)
 ![Notched plate in tension](benchmarks/results/notched_tension.png)

@@ -72,4 +72,4 @@ edges 1-2, 2-3, 3-4, 4-1 (same order as gmsh and VTK). T3 on (0,0), (1,0), (0,1)
 - `pip install -r requirements.txt`
 - `python -m pytest`            fast tests
 - `python -m pytest -m slow`    long tests (about 3 min)
-- `python benchmarks/<name>.py` one benchmark, fracture 5 to 15 min; plot and CSV go to `benchmarks/results/`
+- `python benchmarks/<name>.py` one benchmark, fracture 10 min to 1 h; plot and CSV go to `benchmarks/results/`

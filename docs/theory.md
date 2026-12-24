@@ -324,8 +324,13 @@ where $d\approx1$ over the whole width $h$. The term $d^2/(2l)$ adds $h/(2l)$:
 
 $$ G_c^{num}=G_c\Big(1+\frac h{2l}\Big) . $$
 
-For $h=l/5$ the discrete toughness is 10 % too high. The peak force of a notched plate scales with $\sqrt{G_c}$ if $l$ is small compared to
-the plate, which gives up to 5 %. $G_c$ is not corrected for this in the benchmarks.
+For $h=l/5$ the discrete toughness is 10 % too high. If $l$ is small compared to the plate, linear fracture mechanics applies: a crack of
+given length grows at $u,F\propto\sqrt{G_c}$, which gives up to 5 % in both. After the peak the force falls steeply, so the same shift in $u$
+changes $F(u)$ much more (24 % between $h=l/2$ and $h=l/5$ in the shear benchmark). Divided by $\sqrt{1+h/(2l)}$, the curves $F(u)$ for
+$h=l/2,\,l/3,\,l/5$ agree within 2 % rms and 7 % at most (`shear_studies.py`). $G_c$ is not corrected for this in the benchmarks.
+
+**One-pass scheme.** $d$ lags one step behind $u$. The crack grows too slowly and the force is overestimated, by an amount that vanishes with
+the step size. The error is largest during crack growth, not at the peak.
 
 **Background damage.** Since AT2 has no elastic limit, the intact plate has $d_0=\eta/(1+\eta)$ with $\eta=2\mathcal Hl/G_c$. In the notched
 plate $d_0\approx0.04$ at the peak load. Over the plate height $L=1$ mm this adds $G_cL\,d_0^2/(2l)\approx0.05\,G_c$ per crack length to the total
