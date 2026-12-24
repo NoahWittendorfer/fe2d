@@ -112,7 +112,7 @@ def simulate(name, mesh, case, split, l, t_end, step, min_step, max_dd=0.2, k=1e
     out = {c: result[c] for c in COLUMNS}
     out |= dict(name=name, d=result.state.d, nodes=mesh.nodes, elems=mesh.elems, l=l, split=split,
                 gap=out["work"] - out["elastic"] - out["surface"], seconds=time.perf_counter() - start,
-                rejected=result.rejected, energy_density=element_surface_energy(problem, result.state.d))
+                rejected=result.rejected, crack_energy=crack_surface_energy(solver, result.state.H))
     common.save_csv(name, [*COLUMNS, "gap"], np.column_stack([out[c] for c in [*COLUMNS, "gap"]]).tolist())
     if vtu:
         write_vtu(common.RESULTS / f"{name}.vtu", mesh, result.state.u, point_data={"d": result.state.d})
@@ -122,10 +122,16 @@ def simulate(name, mesh, case, split, l, t_end, step, min_step, max_dd=0.2, k=1e
     return out
 
 
-def element_surface_energy(problem, d):
-    """int Gc gamma dV of every element"""
-    d_e = d[problem.mesh.elems]
-    return 0.5 * np.einsum("ea,eab,eb->e", d_e, problem.K_gamma, d_e)
+def crack_surface_energy(solver, H):
+    """int Gc gamma dV of every element for the crack alone.
+
+    AT2 also damages the intact plate a little (d of about 0.04 at the peak load), which adds up
+    over the whole area. Therefore d is solved again with H only where 2 H l / Gc > 50 (d > 0.98).
+    """
+    p = solver.problem
+    H = np.where(2 * H * p.l / p.Gc > 50, H, 0)
+    d_e = solver.solve_d(p.phase_field_matrices(H), p.phase_field_load(H))[p.mesh.elems]
+    return 0.5 * np.einsum("ea,eab,eb->e", d_e, p.K_gamma, d_e)
 
 
 def crack_energy_per_length(out, x1, x2):
@@ -134,7 +140,7 @@ def crack_energy_per_length(out, x1, x2):
     x = out["nodes"][out["elems"], 0]
     inside = (x.min(axis=1) > x1 - 1e-9) & (x.max(axis=1) < x2 + 1e-9)
     length = x[inside].max() - x[inside].min()
-    return out["energy_density"][inside].sum() / (GC * length)
+    return out["crack_energy"][inside].sum() / (GC * length)
 
 
 def report(outs, case):

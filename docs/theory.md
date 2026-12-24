@@ -237,3 +237,101 @@ $$ \theta''=-k\cos\theta,\quad\theta(0)=0,\ \theta'(1)=0,\qquad \frac vL=\int_0^
 For $\nu=0$: $\lambda=0$, $\mu=E/2$ and $I=h^3/12$ per unit thickness. The elastica neglects axial strain, shear strain and the nonlinear stress-strain
 relation. Bending strains are of order $h/L$. The effects linear in them cancel over the symmetric cross-section, so the solid
 differs from the elastica by $O((h/L)^2)$, as observed.
+
+# Phase 3: phase-field model of brittle fracture, small strain
+
+| Symbol | Code | Meaning |
+|---|---|---|
+| $d\in[0,1]$ | `d` | phase field, 0 intact, 1 broken |
+| $\boldsymbol\varepsilon=\mathrm{sym}\,\mathbf H$ | `eps`, `H` in `materials/split.py` | strain; there `H` is the displacement gradient |
+| $\psi^\pm,\ \boldsymbol\sigma^\pm,\ \mathbf C^\pm$ | `plus(H)`, `minus(H)` | degraded and undegraded part of the energy, stress, tangent |
+| $g(d)=(1-d)^2+k$ | `g(d)` | degradation, $k=10^{-7}$ keeps the stiffness matrix regular |
+| $\mathcal H$ | `H` in `phasefield.py` and `staggered.py` | history field at the quadrature points |
+| $G_c,\ l$ | `Gc`, `l` | fracture toughness, length scale |
+
+## Energy functional
+
+Griffith's crack energy $\int_\Gamma G_c\,\mathrm dA$ is replaced by a volume integral (AT2 regularisation):
+
+$$ E(\mathbf u,d)=\int_\Omega \big[g(d)\,\psi^+(\boldsymbol\varepsilon)+\psi^-(\boldsymbol\varepsilon)\big]\mathrm dV
+   +\int_\Omega G_c\,\gamma\,\mathrm dV,\qquad \gamma=\frac{d^2}{2l}+\frac l2|\nabla d|^2 . $$
+
+**Weak form.** Stationarity with respect to $\mathbf u$ and $d$:
+
+$$ \int \delta u_{i,J}\,(g\,\sigma^+_{iJ}+\sigma^-_{iJ})\,\mathrm dV=0,\qquad
+   \int \Big[G_c\Big(\frac{d\,\delta d}{l}+l\,\nabla d\cdot\nabla\delta d\Big)-2(1-d)\,\psi^+\,\delta d\Big]\mathrm dV=0 . $$
+
+**Irreversibility.** $\psi^+$ in the second equation is replaced by the history field
+$\mathcal H(\mathbf X,t)=\max_{\tau\le t}\psi^+(\boldsymbol\varepsilon(\mathbf X,\tau))$ (Miehe et al. 2010). Then $d$ does not decrease on unloading.
+With $\mathcal H\neq\psi^+$ the equation is no longer the derivative of $E$, so the energy balance is a check, not an identity.
+
+## Discretisation
+
+$\mathbf u$ and $d$ use the same shape functions. For fixed $\mathbf u$ the second equation is linear in $d$:
+
+$$ K^d_{ab}=\int\Big[\Big(\frac{G_c}{l}+2\mathcal H\Big)N_aN_b+G_c\,l\,N_{a,J}N_{b,J}\Big]\mathrm dV,\qquad f^d_a=\int 2\mathcal H\,N_a\,\mathrm dV . $$
+
+For fixed $d$ the first equation has the phase 1 kernel with $\mathbf C\to g\,\mathbf C^++\mathbf C^-$. Without a split it is linear. With a split
+it is piecewise linear and is solved with Newton's method. Both matrices are symmetric positive definite.
+
+## Energy splits (plane strain, $\varepsilon_{33}=0$)
+
+| Split | $\psi^+$ |
+|---|---|
+| none | $\psi=\frac\lambda2\mathrm{tr}^2\boldsymbol\varepsilon+\mu\,\boldsymbol\varepsilon:\boldsymbol\varepsilon$ |
+| Amor | $\frac K2\langle\mathrm{tr}\,\boldsymbol\varepsilon\rangle_+^2+\mu\,\mathbf e:\mathbf e$, with $K=\lambda+\frac23\mu$ and the 3D deviator $\mathbf e$ |
+| Miehe | $\frac\lambda2\langle\mathrm{tr}\,\boldsymbol\varepsilon\rangle_+^2+\mu\sum_a\langle\varepsilon_a\rangle_+^2$ with the principal strains $\varepsilon_a$ |
+
+Without a split, compressed material cracks too. With the Amor split volumetric compression is carried by the crack, but shear on it is not.
+With the Miehe split, material whose principal strains are all negative does not degrade.
+
+**Tangent of the Miehe split.** With $\mathbf D=(\boldsymbol\varepsilon-\frac12\mathrm{tr}\,\boldsymbol\varepsilon\,\mathbf I)/\varrho$, $\varrho=(\varepsilon_1-\varepsilon_2)/2$,
+$\mathbf M_{1,2}=\frac12(\mathbf I\pm\mathbf D)$, $h_a=1$ for $\varepsilon_a\ge0$ and 0 otherwise:
+
+$$ \frac{\partial\boldsymbol\varepsilon^+}{\partial\boldsymbol\varepsilon}=\sum_a h_a\mathbf M_a\otimes\mathbf M_a
+   +\theta\Big(\mathbb I^{sym}-\sum_a\mathbf M_a\otimes\mathbf M_a\Big),\qquad
+   \theta=\frac{\langle\varepsilon_1\rangle_+-\langle\varepsilon_2\rangle_+}{\varepsilon_1-\varepsilon_2} . $$
+
+The first term changes the eigenvalues, the second rotates the principal axes.
+
+## Staggered solution
+
+$E$ is convex in $\mathbf u$ and in $d$ separately, but not in both together. Each displacement step therefore alternates:
+
+1. $\mathcal H=\max(\mathcal H_n,\psi^+(\mathbf u))$, solve $\mathbf K^d\mathbf d=\mathbf f^d$,
+2. one Newton iteration for $\mathbf R(\mathbf u;\mathbf d)=\mathbf 0$.
+
+- **Converged** if $\max_a|\Delta d_a|\le10^{-3}$ between two passes and $\|\mathbf R_F\|\le10^{-6}\|\mathbf R\|$. A relative residual of the
+  phase-field equation is not suitable: $\mathcal H$ inside a crack is so large that it hides the error at the crack tip.
+- **History:** $\mathcal H_n$ comes from the last accepted step, so iterates never enter it.
+- **Step size:** a step is rejected and cut to a quarter if $d$ grows by more than 0.2 at any node. At the minimum step any growth is accepted.
+- **One-pass scheme** (Miehe et al. 2010): $d$ is computed once per step from $\mathcal H_n$. $d$ lags behind $\mathbf u$, so the steps must be small.
+
+## One-dimensional solutions
+
+**Homogeneous bar** ($\nu=0$, $\mathcal H=\frac12E\varepsilon^2$):
+
+$$ d=\frac{2\mathcal H}{2\mathcal H+G_c/l},\qquad \sigma=(1-d)^2E\varepsilon,\qquad
+   \sigma_c=\frac9{16}\sqrt{\frac{EG_c}{3l}}\ \text{ at }\ \varepsilon_c=\sqrt{\frac{G_c}{3lE}},\ d=\frac14 . $$
+
+$l$ is therefore a material parameter: it sets the strength. AT2 has no elastic limit, $d>0$ from the first load on.
+
+**Crack.** For $\mathcal H=0$ outside $x=0$: $d=e^{-|x|/l}$, and $\int G_c\gamma\,\mathrm dx=G_c$.
+
+**Discrete toughness.** $d=1$ at a single node gives $G_c(1+O(h^2/l^2))$. A crack that forms by itself localises the strain in one element row,
+where $d\approx1$ over the whole width $h$. The term $d^2/(2l)$ adds $h/(2l)$:
+
+$$ G_c^{num}=G_c\Big(1+\frac h{2l}\Big) . $$
+
+For $h=l/5$ the discrete toughness is 10 % too high. The peak force of a notched plate scales with $\sqrt{G_c}$ if $l$ is small compared to
+the plate, which gives up to 5 %. $G_c$ is not corrected for this in the benchmarks.
+
+**Background damage.** Since AT2 has no elastic limit, the intact plate has $d_0=\eta/(1+\eta)$ with $\eta=2\mathcal Hl/G_c$. In the notched
+plate $d_0\approx0.04$ at the peak load. Over the plate height $L=1$ mm this adds $G_cL\,d_0^2/(2l)\approx0.05\,G_c$ per crack length to the total
+surface energy. The crack energy is therefore measured with $\mathcal H$ kept only in the broken elements.
+
+## Energy balance
+
+External work by the trapezoidal rule, $W_{n+1}=W_n+\frac12(F_n+F_{n+1})(t_{n+1}-t_n)$, against elastic and surface energy. For stable growth
+$W-E_{el}-E_s\to0$ with the step size. If the crack jumps, no quasi-static equilibrium path exists: the released energy exceeds the surface
+energy (in reality it becomes kinetic energy), and $W-E_{el}-E_s$ increases by a positive amount.
