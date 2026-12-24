@@ -2,7 +2,9 @@
 
 One pass:  H = max(H_n, psi_plus(u)),  solve K^d d = f^d (linear),  one Newton iteration for
 R(u; d) = 0. More Newton iterations per pass are not worth it, since d changes anyway; a step is
-accepted only if both equations are satisfied. H_n belongs to the last accepted step, so unconverged iterates never enter the history.
+accepted only if both equations are satisfied. H_n belongs to the last accepted step, so
+unconverged iterates never enter the history.
+
 one_pass = True is the scheme of Miehe, Hofacker & Welschinger (2010): d is computed once per step
 from the history of the last step, then R(u; d) = 0 is solved. It needs small steps.
 """
@@ -87,6 +89,7 @@ class StaggeredSolver:
         return u, response, R, np.linalg.norm(R[self.F]) / scale if scale else 0.0
 
     def _apply(self, K_e, u):
+        """K u from the element matrices, for all DOFs"""
         elems = self.problem.mesh.elems
         m = 2 * elems.shape[1]
         u_e = u[element_dofs(elems)].reshape(len(elems), m, 1)
@@ -131,10 +134,10 @@ class StaggeredSolver:
         p = self.problem
         max_growth = max_growth or 2 * p.l * p.Gc * p.thickness
         old = self.initial_state()
-        result = FractureResult(old, [dict(t=0.0, force=0.0, elastic=0.0, surface=self.problem.surface_energy(old.d),
-                                           work=0.0, d_max=old.d.max(), passes=0, step=0.0)])
-        result.records[0]["history"] = 0.0
-        E_0, excess = result.records[0]["surface"], np.zeros_like(old.H)
+        result = FractureResult(old, [dict(t=0.0, force=0.0, elastic=0.0, surface=0.0, history=0.0, work=0.0,
+                                           d_max=old.d.max(), passes=0, step=0.0)])
+        E_0 = p.surface_energy(old.d)                  # an initial crack is not counted
+        excess = np.zeros_like(old.H)
         targets = [*sorted(snapshots), t_end]
         while old.t < t_end * (1 - 1e-12):
             target = next(s for s in targets if s > old.t * (1 + 1e-12))
@@ -155,8 +158,8 @@ class StaggeredSolver:
             excess_old, excess = excess, 2 * (1 - d_new) * (new.H - response[0][0])
             history = np.sum((excess_old + excess) / 2 * (d_new - d_old) * p.quad.dV)
             result.records.append(dict(
-                t=t, force=force, elastic=self.problem.elastic_energy(response, new.d),
-                surface=self.problem.surface_energy(new.d) - E_0,
+                t=t, force=force, elastic=p.elastic_energy(response, new.d),
+                surface=p.surface_energy(new.d) - E_0,
                 history=last["history"] + history, work=last["work"] + (force + last["force"]) / 2 * (t - old.t),
                 d_max=new.d.max(), passes=passes, step=t - old.t))
             if verbose:
@@ -172,6 +175,5 @@ class StaggeredSolver:
             old = new
             if stop is not None and stop(result.records):
                 break
-        result.records[0]["surface"] = 0.0
         result.state = old
         return result

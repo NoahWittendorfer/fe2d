@@ -150,3 +150,38 @@ def test_a_plate_without_support_gives_a_clear_error():
     solver = StaggeredSolver(problem, bc, backend="pardiso")
     with pytest.raises(np.linalg.LinAlgError, match="rigid body"):
         solver.step(solver.initial_state(), 1e-3)
+
+
+def test_phase_field_solution_agrees_with_scikit_fem():
+    """d and the surface energy for a prescribed field H(X) on a distorted Q4 mesh."""
+    skfem = pytest.importorskip("skfem")
+    from skfem.helpers import dot, grad
+
+    Gc, l = 2.7e-3, 0.1
+    mesh = fm.distorted_square(12)
+    problem = PhaseFieldFracture(mesh, SPLITS["none"](LAM, MU), Gc, l)
+
+    def history(x, y):
+        return 0.2 * np.exp(-((x - 0.4)**2 + 4 * (y - 0.6)**2) / 0.02)
+
+    @skfem.BilinearForm
+    def stiffness(d, v, w):
+        return (Gc / l + 2 * history(*w.x)) * d * v + Gc * l * dot(grad(d), grad(v))
+
+    @skfem.BilinearForm
+    def crack_density(d, v, w):
+        return Gc * (d * v / l + l * dot(grad(d), grad(v)))
+
+    @skfem.LinearForm
+    def load(v, w):
+        return 2 * history(*w.x) * v
+
+    basis = skfem.Basis(skfem.MeshQuad(mesh.nodes.T, mesh.elems.T), skfem.ElementQuad1(), intorder=3)
+    d_ref = skfem.solve(stiffness.assemble(basis), load.assemble(basis))
+    H = history(*np.moveaxis(problem.quad.X, -1, 0))
+    solver = StaggeredSolver(problem, Dirichlet().fix(0, 0).fix(0, 1).fix(1, 1))
+    d = solver.solve_d(problem.phase_field_matrices(H), problem.phase_field_load(H))
+    order = basis.nodal_dofs[0]                                   # DOF of every mesh node
+    assert 0.3 < d.max() < 1
+    assert np.allclose(d, d_ref[order], atol=1e-10)
+    assert np.isclose(problem.surface_energy(d), 0.5 * d_ref @ crack_density.assemble(basis) @ d_ref, rtol=1e-10)
