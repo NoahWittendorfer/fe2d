@@ -34,3 +34,14 @@ def richardson(values, ratio=2.0):
     if factor <= 1:
         raise ValueError("sequence is not converging monotonically, no extrapolation possible")
     return v3 + (v3 - v2) / (factor - 1), np.log(factor) / np.log(ratio)
+
+
+def element_stresses(mesh, quad, material, u):
+    """Volume-averaged element stresses {name: (e,)}, including sigma_33 and von Mises."""
+    H = displacement_gradient(mesh, quad, u)
+    sigma, _ = material.response(H)
+    weight = quad.dV / quad.dV.sum(axis=1, keepdims=True)
+    s11, s22, s12, s33 = [np.sum(s * weight, axis=1) for s in
+                          (sigma[..., 0, 0], sigma[..., 1, 1], sigma[..., 0, 1], material.sigma_33(H))]
+    mises = np.sqrt(((s11 - s22)**2 + (s22 - s33)**2 + (s33 - s11)**2) / 2 + 3 * s12**2)
+    return {"sigma_11": s11, "sigma_22": s22, "sigma_12": s12, "sigma_33": s33, "von_Mises": mises}
