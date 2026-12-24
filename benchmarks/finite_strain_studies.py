@@ -16,9 +16,9 @@ import rubber_sheet as rubber
 from fe2d.materials.finite_split import VolumetricSplit
 from fe2d.materials.split import AmorSplit
 from fe2d.phasefield import PhaseFieldFracture
-from fe2d.solvers.staggered import StaggeredSolver
+from fe2d.solvers.staggered import RunFailed, StaggeredSolver
 
-STRAINS = (0.1, 1.0, 10.0, 30.0)
+STRAINS = (0.1, 1.0, 10.0, 30.0)               # e = 10: about 6 % mean strain at the peak
 A = 28
 SHEETS = {"base": {}, "h = l/2": dict(h=0.5), "h = l/3": dict(h=1 / 3), "h = l/10": dict(h=0.1),
           "l = 2 mm": dict(l=2.0, h=0.4), "l = 0.5 mm": dict(l=0.5, h=0.1)}
@@ -34,12 +34,20 @@ def notched_plate(e):
     bc = plate.conditions(mesh, "tension")
     top = mesh.node_set("top")
     solver = StaggeredSolver(PhaseFieldFracture(mesh, split, plate.GC * e**2, l), bc.fix(top, 1, e))
-    r = solver.run(8e-3, 2e-4, 1e-5, 2e-4, stop=plate.broken)
-    return r["t"], r["force"] / e**2
+    try:
+        r = solver.run(8e-3, 2e-4, 1e-5, 2e-4, stop=plate.broken)
+        print(f"plate, {'small strain' if small else f'e = {e:g}'}: complete fracture", flush=True)
+    except RunFailed as failure:          # large strain: broken elements prevent convergence, after the peak
+        r = failure.result
+        print(f"plate, e = {e:g}: NOT CONVERGED after u/e = {r['t'][-1]:.5f} mm, {failure}", flush=True)
+    t, F = r["t"], r["force"] / e**2
+    common.save_csv(f"finite_strain_plate_{'small' if small else f'{e:g}'}", ["t", "force/e^2"], np.column_stack([t, F]).tolist())
+    return t, F
 
 
 def rubber_sheet(material, options):
     out = rubber.simulate(A, *material, stop=plate.broken, **options)
+    print(f"sheet {options or 'base'}: {len(out['mesh'].elems)} elements, {int(out['passes'].sum())} passes", flush=True)
     return out["t"], out["force"]
 
 

@@ -84,7 +84,7 @@ def calibrate(curves):
 
 def run(a, mu, Gc, u_c):
     name = f"rubber_a{a}"
-    out = simulate(a, mu, Gc, stop=plate.progress(name), snapshots=(round(0.95 * u_c, 1),))
+    out = simulate(a, mu, Gc, stop=plate.progress(name), snapshots=(round(0.85 * u_c, 1),))
     common.save_csv(name, [*plate.COLUMNS, "gap"], np.column_stack([out[c] for c in [*plate.COLUMNS, "gap"]]).tolist())
     print(f"{name}: {len(out['mesh'].elems)} elements, {int(out['passes'].sum())} passes", flush=True)
     return out

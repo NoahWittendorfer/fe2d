@@ -20,6 +20,14 @@ class StepFailed(Exception):
     """The step is rejected; the caller cuts it back."""
 
 
+class RunFailed(RuntimeError):
+    """The minimum step did not converge. `result` holds everything up to the last accepted step."""
+
+    def __init__(self, message, result):
+        super().__init__(message)
+        self.result = result
+
+
 @dataclass
 class State:
     t: float
@@ -160,7 +168,8 @@ class StaggeredSolver:
                 new, response, R, passes = self.step(old, t, np.inf if smallest else max_growth)
             except StepFailed as error:
                 if smallest:
-                    raise RuntimeError(f"minimum step reached at t = {old.t:.6g}: {error}") from error
+                    result.state = old
+                    raise RunFailed(f"minimum step reached at t = {old.t:.6g}: {error}", result) from error
                 result.rejected += 1
                 step = max((t - old.t) / 4, min_step)
                 continue

@@ -7,7 +7,7 @@ from fe2d.materials.finite_split import IncompressibleSheet, VolumetricSplit
 from fe2d.materials.split import AmorSplit, NoSplit
 from fe2d.phasefield import PhaseFieldFracture
 from fe2d.solvers.linear import Dirichlet
-from fe2d.solvers.staggered import StaggeredSolver
+from fe2d.solvers.staggered import RunFailed, StaggeredSolver, StepFailed
 
 LAM, MU = 121.15, 80.77
 MATERIALS = {"volumetric": VolumetricSplit(MU, LAM + 2 * MU / 3), "sheet": IncompressibleSheet(MU)}
@@ -88,3 +88,22 @@ def test_newton_step_is_shortened_when_elements_invert():
     assert error == np.inf
     state, _, _, _ = solver.step(old, 0.5)
     assert np.allclose(state.u[bc.dofs], 0.5 * bc.values)
+
+
+def test_failed_run_returns_the_accepted_steps():
+    mesh = fm.rectangle(1, 1)
+    bc = Dirichlet().fix(mesh.node_set("bottom"), 1).fix(mesh.node_set("top"), 1, 1.0).fix(mesh.node_set("left"), 0)
+    solver = StaggeredSolver(PhaseFieldFracture(mesh, MATERIALS["sheet"], MU, 0.1), bc)
+    step = solver.step
+
+    def fails_beyond_one_half(old, t, max_growth):
+        if t > 0.5:
+            raise StepFailed("test")
+        return step(old, t, max_growth)
+
+    solver.step = fails_beyond_one_half
+    with pytest.raises(RunFailed, match="minimum step") as failure:
+        solver.run(1.0, 0.1, 0.01)
+    result = failure.value.result
+    assert np.isclose(result.state.t, 0.5) and result["t"][-1] == result.state.t
+    assert result.rejected > 0
