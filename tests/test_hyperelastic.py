@@ -151,16 +151,16 @@ def test_finite_strain_patch(formulation, el, F):
 
 @PROBLEMS
 def test_quadratic_convergence_and_reactions(formulation, el):
-    """In one large load step ||R_n+1|| / ||R_n||^2 stays bounded and the reactions balance the load."""
+    """One large load step: the observed order log(r_n+1/r_n) / log(r_n/r_n-1) of the last
+    iterations above round-off is at least 1.8, and the reactions balance the load."""
     problem = make(formulation, el, n=4)
     mesh = problem.mesh
     f = asm.traction(mesh, "right", [10.0, 25.0])
     left = mesh.node_set("left")
     bc = Dirichlet().fix(left, 0).fix(left, 1)
     result = solve_nonlinear(problem, f, bc, step=1.0, tol=1e-12)
-    r = np.array([rec["relative"] for rec in result.history])
     assert result.cutbacks == 0
-    # observed order log(r_n+1 / r_n) / log(r_n / r_n-1), from iterations above round-off
+    r = np.array([rec["relative"] for rec in result.history])
     r = r[r > 1e-13]
     order = np.log(r[2:] / r[1:-1]) / np.log(r[1:-1] / r[:-2])
     assert order[-1] > 1.8, (r, order)

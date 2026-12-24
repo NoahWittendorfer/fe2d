@@ -1,0 +1,26 @@
+case,iteration,residual,relative,C,increment,s
+"Q4, ν = 0.3",1,28.117764,0.58871623,nan,25.049578,1
+"Q4, ν = 0.3",2,0.19374482,0.0052280354,0.015084347,0.87738928,1
+"Q4, ν = 0.3",3,0.0008088695,2.1882128e-05,0.80059434,0.082195834,1
+"Q4, ν = 0.3",4,1.1116945e-09,3.0074323e-11,nan,6.0981513e-05,1
+"F-bar, ν = 0.499",1,3405.6935,0.99989508,nan,21.258796,1
+"F-bar, ν = 0.499",2,31.257791,0.61954891,0.61967894,0.31943221,1
+"F-bar, ν = 0.499",3,19.523402,0.44721925,1.1651163,0.4352206,1
+"F-bar, ν = 0.499",4,0.018983963,0.00048482757,0.0024240765,0.01498697,1
+"F-bar, ν = 0.499",5,2.8357299e-06,7.2420051e-08,0.30809468,0.00029163257,1
+"F-bar, ν = 0.499",6,5.0850956e-10,1.2986529e-11,nan,1.20889e-08,1
+"F-bar, inconsistent tangent",1,nan,0.99606933,nan,nan,1
+"F-bar, inconsistent tangent",2,nan,0.70046293,nan,nan,1
+"F-bar, inconsistent tangent",3,nan,0.83695721,nan,nan,1
+"F-bar, inconsistent tangent",4,nan,0.62536528,nan,nan,1
+"F-bar, inconsistent tangent",5,nan,0.57750879,nan,nan,1
+"F-bar, inconsistent tangent",6,nan,0.53456498,nan,nan,1
+"F-bar, inconsistent tangent",7,nan,0.50417302,nan,nan,1
+"F-bar, inconsistent tangent",8,nan,0.47833243,nan,nan,1
+"F-bar, inconsistent tangent",9,nan,0.45540175,nan,nan,1
+"F-bar, inconsistent tangent",10,nan,0.43481523,nan,nan,1
+"F-bar, inconsistent tangent",11,nan,0.41630803,nan,nan,1
+"F-bar, inconsistent tangent",12,nan,0.39967183,nan,nan,1
+"F-bar, inconsistent tangent",13,nan,0.38470282,nan,nan,1
+"F-bar, inconsistent tangent",14,nan,0.37120041,nan,nan,1
+"F-bar, inconsistent tangent",15,nan,0.35897531,nan,nan,1

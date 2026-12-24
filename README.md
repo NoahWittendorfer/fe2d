@@ -1,7 +1,7 @@
 # fe2d
 
-2D nonlinear finite elements in Python, written from scratch: linear elasticity (done), finite-strain
-hyperelasticity, phase-field fracture (planned). Conventions: [CONVENTIONS.md](CONVENTIONS.md). Derivations:
+2D nonlinear finite elements in Python, written from scratch: linear elasticity and finite-strain
+hyperelasticity (done), phase-field fracture (planned). Conventions: [CONVENTIONS.md](CONVENTIONS.md). Derivations:
 [docs/theory.md](docs/theory.md).
 
 ## Install and run
@@ -12,6 +12,10 @@ Python 3.11+, also on Windows, inside a virtual environment:
     python -m pytest                     # fast tests
     python benchmarks/mms.py             # plot and CSV in benchmarks/results/
     python benchmarks/cook_linear.py
+    python benchmarks/newton_convergence.py
+    python benchmarks/cantilever_elastica.py
+    python benchmarks/cook_nonlinear.py  # about 1 min
+    python -m pytest -m slow             # about 1 min
 
 ## Results
 
@@ -33,10 +37,36 @@ Displacements for Cook's membrane with T3, Q4 and Q8 also agree with scikit-fem 
 ![Convergence orders](benchmarks/results/mms.png)
 ![Cook's membrane](benchmarks/results/cook_linear.png)
 
+### Phase 2: finite-strain hyperelasticity
+
+| Benchmark | Reference | This code | Error | Source |
+|---|---|---|---|---|
+| P, A, element force and tangent | complex-step derivative | equal | < 1e-13 relative | analytical |
+| Rigid rotation by 63 degrees | zero stress | < 1e-13 mu | - | analytical |
+| Simple shear, gamma <= 1, distorted mesh | mu gamma, mu gamma^2, 0 | equal | 3e-15 mu | analytical |
+| Cantilever, P L^2/EI = 1, L/h = 80: u/L, v/L | 0.05643, 0.30172 | 0.05644, 0.30175 | +0.005 %, +0.009 % | elastica, solved to 1e-10 |
+| Cantilever, P L^2/EI = 10, L/h = 80: u/L, v/L | 0.55500, 0.81061 | 0.55505, 0.81081 | +0.010 %, +0.025 % | elastica, solved to 1e-10 |
+| Cook, lambda/mu = 5000, f = 32, F-bar, n = 64 | 21.531 | 21.412 | -0.6 % | Neunteufel et al., arXiv:2009.03928 |
+| the same, extrapolated, f = 8 / 16 / 24 / 32 | 8.506 / 14.204 / 18.265 / 21.531 | 8.497 / 14.144 / 18.215 / 21.498 | -0.11 / -0.42 / -0.27 / -0.15 % | as above; its methods differ by up to 0.4 % |
+| the same, standard Q4, f = 32, n = 64 | 21.531 | 15.910 | -26 % (locking) | as above |
+| Cook, nu = 0.499, standard Q4, n = 4 ... 30 | 2.2867 ... 4.7028 | 2.2867 ... 4.7031 | < 0.01 %, except +2 % at n = 25 | OpenGeoSys |
+| Cook, nu = 0.499, F-bar, n = 30 | 6.8914 | 6.8943 | +0.04 % | OpenGeoSys |
+
+![Newton convergence](benchmarks/results/newton_convergence.png)
+![Cantilever](benchmarks/results/cantilever_elastica.png)
+![Nonlinear Cook's membrane](benchmarks/results/cook_nonlinear.png)
+
 ## Limitations
 
-- 2D only, small strains, isotropic material, static loads, direct solver.
-- Q8 loses one order on meshes whose elements stay non-parallelogram.
-- Standard displacement elements: they lock for nearly incompressible material (phase 2 adds a remedy).
-- The Cook reference 23.96 comes from secondary sources. The primary paper was not accessible. The results here
-  point to 23.967, slightly more than the rounding of 23.96 allows.
+- 2D, isotropic, static, dead loads, direct solver. No arc-length control: limit points cannot be passed under load control.
+- Finite strain is plane strain only (plane stress follows in phase 4).
+- F-bar exists for Q4 only and penalises only the volume change at the element centre. Under strong compression or
+  bending on coarse meshes J can reach zero at a quadrature point and the load steps stall.
+- The F-bar tangent is not symmetric in general.
+- Q8 loses one order on meshes whose elements stay non-parallelogram. Q8 also converges slowly for nearly
+  incompressible material; there is no mixed Q8 element.
+- The linear Cook reference 23.96 comes from secondary sources. The results here point to 23.967, slightly more than the
+  rounding of 23.96 allows.
+- Neunteufel et al. print lambda = 40 889.8. Their results are only reproduced with 400 889.8, which is used here.
+- De Souza Neto et al. (1996) was not accessible. The F-bar formulation was derived in docs/theory.md, not checked
+  against the paper.

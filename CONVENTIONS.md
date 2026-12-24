@@ -43,6 +43,14 @@ Voigt is used for output and theory only, not in the element kernel.
 - Dirichlet conditions by elimination, never by penalty.
 - Tractions are per undeformed area; thickness `t` multiplies all integrals.
 
+## Finite strain
+- Total Lagrangian, plane strain: `F` is the in-plane 2 x 2 part, `F_33 = 1`, `I1 = F:F + 1`.
+- `P[i, J]` first Piola-Kirchhoff, `A = dP/dF`, `G = F^-T`. Cauchy stress only for output.
+- F-bar: `F_bar = (J_0/J)^(1/2) F`, in-plane exponent 1/2, `J_0` at the element centre.
+- Load factor `t` in (0, 1] scales loads and prescribed displacements. `J <= 0` raises
+  `InvertedElement`; the solver halves the search step or cuts the load step back.
+- Relative residual tolerance 1e-9. For nu = 0.499 the round-off floor is about 1e-11.
+
 ## Phase-field length scale (phases 3, 4)
 AT2: `gamma = d^2/(2 l) + l/2 |grad d|^2`, so the 1D profile is `exp(-|x|/l)`.
 `d = 0` intact, `d = 1` broken, `g(d) = (1-d)^2 + k`. Use `h <= l/5` along the
@@ -55,5 +63,5 @@ edges 1-2, 2-3, 3-4, 4-1 (same order as gmsh and VTK). T3 on (0,0), (1,0), (0,1)
 ## Commands (virtual environment active)
 - `pip install -r requirements.txt`
 - `python -m pytest`            fast tests
-- `python -m pytest -m slow`    long benchmarks
+- `python -m pytest -m slow`    long tests (about 1 min)
 - `python benchmarks/<name>.py` one benchmark; plot and CSV go to `benchmarks/results/`

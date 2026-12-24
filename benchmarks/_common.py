@@ -5,6 +5,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+sys.stdout.reconfigure(encoding="utf-8")      # Greek letters on a Windows console
+
 import matplotlib  # noqa: E402
 
 matplotlib.use("Agg")
@@ -12,6 +14,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 RESULTS = Path(__file__).resolve().parent / "results"
 INK, INK_2, SURFACE = "#191919", "#666666", "#ffffff"
+SERIES = ["#257de0", "#f47230", "#00b894"]
 # one fixed colour and marker per element type (colour-blind-safe order)
 STYLE = {"T3": {"color": "#257de0", "marker": "o"},
          "Q4": {"color": "#f47230", "marker": "s"},
@@ -40,7 +43,7 @@ def save_figure(fig, name):
 
 def save_csv(name, header, rows):
     RESULTS.mkdir(exist_ok=True)
-    with open(RESULTS / f"{name}.csv", "w", newline="") as file:
+    with open(RESULTS / f"{name}.csv", "w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)
         writer.writerow(header)
         writer.writerows([f"{v:.8g}" if isinstance(v, float) else v for v in row] for row in rows)

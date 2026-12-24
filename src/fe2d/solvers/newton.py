@@ -101,18 +101,23 @@ def newton_step(problem, u, t, f_ext, bc, tol, atol, max_iterations, use_line_se
 
 
 def solve_nonlinear(problem, f_ext, bc, step=0.1, max_step=1.0, min_step=1e-6, tol=1e-9, atol=0.0,
-                    max_iterations=15, use_line_search=True, backend="auto"):
-    """Adaptive load stepping: halve a failed step, enlarge by 1.5 after at most 6 iterations."""
+                    max_iterations=15, use_line_search=True, backend="auto", stops=()):
+    """Adaptive load stepping: halve a failed step, enlarge by 1.5 after at most 6 iterations.
+
+    `stops` are load factors in (0, 1) that are hit exactly, for output.
+    """
+    stops = [*sorted(stops), 1.0]
     u, t = np.zeros(len(f_ext)), 0.0
     result = Result(u, np.zeros_like(u), [(0.0, u)])
     while t < 1:
-        t_new = 1.0 if t + step >= 1 - 1e-12 else t + step
+        target = next(s for s in stops if s > t)
+        t_new = target if t + step >= target - 1e-12 else t + step
         try:
             u, R, records = newton_step(problem, u, t_new, f_ext, bc, tol, atol, max_iterations,
                                         use_line_search, backend)
         except StepFailed as error:
             result.cutbacks += 1
-            step = (t_new - t) / 2
+            step = (t_new - t) / 2                      # t_new - t may be shorter than step
             if step < min_step:
                 raise RuntimeError(f"load step below {min_step} at t = {t:.6f}: {error}") from error
             continue

@@ -111,3 +111,129 @@ At $(0,44)$, $\omega=90^\circ+\arctan(16/48)=108.4^\circ$ and $\nu=1/3$ give $\a
 meshes the $H^1$ error is limited to $O(h^{\alpha})$ and the energy error to $O(h^{2\alpha})=O(h^{1.35})$ for every $p$.
 Q8 shows this order on the meshes used. T3 and Q4 still show about 1.8, because their regular error part dominates.
 The formula is from Williams, J. Appl. Mech. 19 (1952) 526-528, quoted from memory; the paper itself was not read.
+
+# Phase 2: finite-strain hyperelasticity
+
+| Symbol | Code | Meaning |
+|---|---|---|
+| $F_{iJ}=\delta_{iJ}+u_{i,J}$, $J=\det\mathbf F$ | `F`, `det(F)` | deformation gradient, volume ratio |
+| $G_{iJ}=F^{-1}_{Ji}$ | `G`, `inverse_transpose(F)` | $\mathbf F^{-T}$ |
+| $\mathbf P=\partial W/\partial\mathbf F$, $\mathbf A=\partial\mathbf P/\partial\mathbf F$ | `P`, `A` | first Piola-Kirchhoff stress, tangent |
+| $J_0$, $r=(J_0/J)^{1/2}$, $\bar{\mathbf F}=r\mathbf F$ | `F_0`, `r` | F-bar quantities |
+| $t$ | `t` | load factor (thickness is `thickness`) |
+
+## Weak form (total Lagrangian)
+
+All integrals are over the reference configuration. With dead tractions $\bar{\mathbf T}$ per undeformed area
+
+$$ R(\mathbf u;\delta\mathbf u)=\int_{\Omega_0} \delta u_{i,J}\,P_{iJ}\,\mathrm dV
+   -\int_{\Omega_0}\delta u_i B_i\,\mathrm dV-\int_{\Gamma_N}\delta u_i\bar T_i\,\mathrm dA=0 . $$
+
+This is the stationarity condition of $\Pi(\mathbf u)=\int W(\mathbf F)\,\mathrm dV-\Pi_{ext}(\mathbf u)$.
+
+**Linearisation.** $\Delta F_{kL}=\Delta u_{k,L}$ and dead loads do not depend on $\mathbf u$, so
+
+$$ \mathrm DR[\Delta\mathbf u]=\int \delta u_{i,J}\,A_{iJkL}\,\Delta u_{k,L}\,\mathrm dV,\qquad
+   f^{int}_{ai}=\int P_{iJ}N_{a,J}\,\mathrm dV,\quad K_{ai\,bk}=\int N_{a,J}A_{iJkL}N_{b,L}\,\mathrm dV . $$
+
+This is the phase 1 kernel with $(\boldsymbol\sigma,\mathbf C)$ replaced by $(\mathbf P,\mathbf A)$.
+
+**Material and geometric part.** With $\mathbf P=\mathbf F\mathbf S$ and $\mathbb C=2\,\partial\mathbf S/\partial\mathbf C$
+
+$$ A_{iJkL}=\underbrace{F_{iI}\,\mathbb C_{IJKL}\,F_{kK}}_{\text{material}}+\underbrace{\delta_{ik}S_{JL}}_{\text{geometric}} . $$
+
+The code computes $\mathbf A$ directly, which contains both (`test_tangent_is_material_plus_geometric_part`).
+
+## Materials (plane strain, $F_{33}=1$)
+
+$F_{33}=1$ gives $I_1=F_{iJ}F_{iJ}+1$ and $J=\det$ of the in-plane part. Two derivatives are needed:
+
+$$ \frac{\partial J}{\partial F_{iJ}}=J\,G_{iJ},\qquad \frac{\partial G_{iJ}}{\partial F_{kL}}=-G_{iL}G_{kJ}. $$
+
+**`NeoHookean`:** $W=\frac\mu2(I_1-3-2\ln J)+\frac\lambda2(\ln J)^2$
+
+$$ \mathbf P=\mu(\mathbf F-\mathbf G)+\lambda\ln J\,\mathbf G,\qquad
+   A_{iJkL}=\mu\,\delta_{ik}\delta_{JL}+\lambda\,G_{iJ}G_{kL}+(\mu-\lambda\ln J)\,G_{iL}G_{kJ}. $$
+
+**`NeoHookeanSplit`:** $W=\frac\mu2(J^{-2/3}I_1-3)+U(J)$, $U=\frac K2(J-1)^2$. With $m=\mu J^{-2/3}$
+
+$$ \mathbf P=m\Big(\mathbf F-\frac{I_1}{3}\mathbf G\Big)+JU'\,\mathbf G, $$
+
+$$ A_{iJkL}=m\Big[\delta_{ik}\delta_{JL}-\frac23(F_{iJ}G_{kL}+G_{iJ}F_{kL})+\frac{2I_1}{9}G_{iJ}G_{kL}
+   +\frac{I_1}{3}G_{iL}G_{kJ}\Big]+(JU')'J\,G_{iJ}G_{kL}-JU'\,G_{iL}G_{kJ}. $$
+
+Both reduce to Hooke's law with the same $\mu$ and $\lambda=K-\frac23\mu$ at $\mathbf F=\mathbf I$. The split version is needed
+for the published F-bar benchmark and for the tension-compression split in phase 4.
+
+**Simple shear** $\mathbf F=\mathbf I+\gamma\,\mathbf e_1\otimes\mathbf e_2$: $J=1$ and
+$\boldsymbol\sigma=\mu(\mathbf F\mathbf F^T-\mathbf I)$, so $\sigma_{12}=\mu\gamma$, $\sigma_{11}=\mu\gamma^2$,
+$\sigma_{22}=\sigma_{33}=0$ for `NeoHookean`. `NeoHookeanSplit` differs by a hydrostatic stress.
+
+## Volumetric locking and the F-bar element
+
+For $\lambda/\mu\to\infty$ every quadrature point enforces $J\approx1$. Q4 with 2 x 2 points has four constraints per element
+but on average only two DOFs, so it locks. F-bar (de Souza Neto et al. 1996) enforces one constraint per element: the stress is
+evaluated with
+
+$$ \bar{\mathbf F}=r\,\mathbf F,\qquad r=\Big(\frac{J_0}{J}\Big)^{1/2},\qquad \det\bar{\mathbf F}=J_0, $$
+
+$J_0$ at the element centre. In 3D the exponent is $1/3$. In plane strain it is $1/2$, applied to the in-plane part only, because
+$F_{33}$ must stay 1.
+
+**Residual.** The method uses the Cauchy stress $\boldsymbol\sigma(\bar{\mathbf F})$ in the standard spatial virtual work,
+$f_{ai}=\int\sigma_{ij}(\bar{\mathbf F})\,N_{a,j}\,J\,\mathrm dV$. With $\boldsymbol\sigma(\bar{\mathbf F})=\bar{\mathbf P}\bar{\mathbf F}^T/J_0$,
+$N_{a,j}=N_{a,J}F^{-1}_{Jj}$ and $\bar{\mathbf F}^T\mathbf F^{-T}=r\mathbf I$, the integrand is
+$\frac{J}{J_0}r\,\bar P_{iJ}N_{a,J}$, and $J/J_0=r^{-2}$:
+
+$$ f_{ai}=\int \frac1r\,\bar P_{iJ}\,N_{a,J}\,\mathrm dV,\qquad \bar{\mathbf P}=\mathbf P(\bar{\mathbf F}). $$
+
+**Tangent.** $\Delta r/r=\frac12(\mathbf G_0:\Delta\mathbf F_0-\mathbf G:\Delta\mathbf F)$ and
+$\Delta\bar{\mathbf F}=r\Delta\mathbf F+\Delta r\,\mathbf F$ give
+
+$$ K_{ai\,bk}=\int N_{a,J}\bar A_{iJkL}N_{b,L}\,\mathrm dV+\int N_{a,J}Q_{iJ}\,(g^0_{bk}-g_{bk})\,\mathrm dV, $$
+
+$$ \mathbf Q=\frac{1}{2r}(\bar{\mathbf A}:\bar{\mathbf F}-\bar{\mathbf P}),\qquad g_{bk}=N_{b,L}G_{kL}. $$
+
+The second term is not symmetric in general, so an unsymmetric solver is required.
+
+**Special case: F-bar equals Q1P0.** Let $W=\frac\mu2\mathbf F:\mathbf F+U(J)$, which includes `NeoHookean` with
+$U=\frac\lambda2(\ln J)^2-\mu\ln J$. Then $\bar{\mathbf P}/r=\mu\mathbf F+U'(J_0)\,J\,\mathbf G$. In a Q4 element $J\det\mathbf J$ is the Jacobian
+determinant of the current element, which is linear in $\boldsymbol\xi$, so $\int J\,\mathrm dV=J_0V$ holds exactly and
+
+$$ \int U'(J_0)\,J\,G_{iJ}N_{a,J}\,\mathrm dV=U'(J_0)\frac{\partial}{\partial u_{ai}}\int J\,\mathrm dV
+   =\frac{\partial}{\partial u_{ai}}\,V\,U(J_0). $$
+
+F-bar is then the mean-dilatation element Q1P0 with the potential $\int\frac\mu2\mathbf F:\mathbf F\,\mathrm dV+VU(J_0)$, and its tangent
+is symmetric (`test_fbar_equals_mean_dilatation_element`). For `NeoHookeanSplit` the isochoric part depends on $J$, and the tangent
+is not symmetric.
+
+**Limitation.** Only $J_0$ is penalised. Under strong compression or bending on coarse meshes $J$ at a quadrature point can reach
+zero without resistance, and the load steps stall.
+
+## Newton-Raphson with adaptive load steps
+
+For the load factor $t\in(0,1]$ solve $\mathbf R(\mathbf u)=\mathbf f^{int}(\mathbf u)-t\,\mathbf f^{ext}=\mathbf 0$ on the free DOFs with
+$\mathbf u_D=t\,\bar{\mathbf u}$:
+
+$$ \mathbf K_{FF}\Delta\mathbf u_F=-\mathbf R_F-\mathbf K_{FD}\Delta\mathbf u_D,\qquad \mathbf u\leftarrow\mathbf u+s\,\Delta\mathbf u. $$
+
+- **Convergence:** $\|\mathbf R_F\|\le 10^{-9}\max(\|t\mathbf f^{ext}\|,\|\mathbf f^{int}\|)$. For $\nu=0.499$ round-off limits the
+  relative residual to about $10^{-11}$.
+- **First iteration:** carries all of $\Delta\mathbf u_D$ and is taken in full ($s=1$).
+- **Line search:** $\mathcal G(s)=\Delta\mathbf u\cdot\mathbf R(\mathbf u+s\Delta\mathbf u)$ is the slope of $\Pi$ along the search direction. $s=1$ is
+  accepted if $|\mathcal G(1)|\le0.8\,|\mathcal G(0)|$. Otherwise a root of $\mathcal G$ is located by regula falsi. $s$ is halved first while
+  any $J\le0$.
+- **Cutback:** the step is halved if $J\le0$ after the first iteration, on a singular tangent, or after 15 iterations. It grows by 1.5
+  after at most 6 iterations.
+
+Near the solution $s=1$, and the consistent tangent gives $\|\mathbf R_{n+1}\|\le C\|\mathbf R_n\|^2$.
+
+## Cantilever and elastica
+
+With $k=PL^2/(EI)$ and arc length $s\in[0,1]$
+
+$$ \theta''=-k\cos\theta,\quad\theta(0)=0,\ \theta'(1)=0,\qquad \frac vL=\int_0^1\sin\theta\,\mathrm ds,\quad 1-\frac uL=\int_0^1\cos\theta\,\mathrm ds. $$
+
+For $\nu=0$: $\lambda=0$, $\mu=E/2$ and $I=h^3/12$ per unit thickness. The elastica neglects axial strain, shear strain and the nonlinear stress-strain
+relation. Bending strains are of order $h/L$. The effects linear in them cancel over the symmetric cross-section, so the solid
+differs from the elastica by $O((h/L)^2)$, as observed.
