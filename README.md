@@ -1,7 +1,7 @@
 # fe2d
 
-2D nonlinear finite elements in Python, written from scratch: linear elasticity and finite-strain
-hyperelasticity (done), phase-field fracture (planned). Conventions: [CONVENTIONS.md](CONVENTIONS.md). Derivations:
+2D nonlinear finite elements in Python, written from scratch: linear elasticity, finite-strain
+hyperelasticity and small-strain phase-field fracture (done), finite-strain phase-field fracture (planned). Conventions: [CONVENTIONS.md](CONVENTIONS.md). Derivations:
 [docs/theory.md](docs/theory.md).
 
 ## Install and run
@@ -15,7 +15,12 @@ Python 3.11+, also on Windows, inside a virtual environment:
     python benchmarks/newton_convergence.py
     python benchmarks/cantilever_elastica.py
     python benchmarks/cook_nonlinear.py  # about 1 min
-    python -m pytest -m slow             # about 1 min
+    python benchmarks/phasefield_1d.py
+    python benchmarks/notched_tension.py   # about 10 min
+    python benchmarks/fracture_studies.py  # about 20 min
+    python benchmarks/notched_shear.py     # SHEARTIME
+    python benchmarks/shear_studies.py     # STUDYTIME, needs the CSV of notched_shear.py
+    python -m pytest -m slow             # SLOWTIME
 
 ## Results
 
@@ -56,6 +61,38 @@ Displacements for Cook's membrane with T3, Q4 and Q8 also agree with scikit-fem 
 ![Cantilever](benchmarks/results/cantilever_elastica.png)
 ![Nonlinear Cook's membrane](benchmarks/results/cook_nonlinear.png)
 
+### Phase 3: small-strain phase-field fracture (AT2)
+
+| Benchmark | Reference | This code | Error | Source |
+|---|---|---|---|---|
+| Homogeneous bar: d and stress | 2H/(2H + Gc/l) | equal | 2e-15 | analytical |
+| Homogeneous bar: peak stress | (9/16) sqrt(E Gc/(3 l)) = 0.324760 | 0.324754 | -0.002 % | analytical |
+| Crack profile, energy / Gc, h = l/5, crack on one node / in one element | 1 / 1.10 | 1.0017 / 1.1017 | +0.17 / +0.15 % | analytical; 1 + h/(2l) derived in docs/theory.md |
+| d for a given history field, distorted mesh | scikit-fem | equal | < 1e-10 | cross-check |
+| Notched plate, tension, no split: peak force | 0.7012 kN | 0.6979 kN | -0.5 % | Miehe et al. 2010, digitised by PhaseFieldX, **unverified** |
+| the same, displacement at the peak | 0.00555 mm | 0.00565 mm | +1.8 % | as above |
+| Notched plate, tension, Amor / Miehe split: peak force | 0.7012 kN | 0.6983 / 0.7118 kN | -0.4 / +1.5 % | as above |
+| Notched plate, tension: surface energy of the crack per length / Gc | 1.10 | 1.097 | -0.2 % | 1 + h/(2l) |
+SHEARROWS
+
+Studies on the notched plate in tension (no split, base case l = 0.015 mm, h = l/5, peak 0.6979 kN):
+
+| Varied | Values | Change of the peak force |
+|---|---|---|
+| h | l/2, l/3, l/10 | +3.8 %, +1.6 %, -1.0 % |
+| l | 0.03, 0.0075 mm | -8.7 %, +4.8 % |
+| tolerance on d (base 1e-3) | 1e-2, 1e-4 | +1.1 %, -0.1 % |
+| largest step (base 0.2 um) | 0.05 um | 0.0 % |
+| one-pass scheme, step | 0.1, 0.02, 0.005 um | +10.7 %, +3.0 %, +0.9 % |
+
+SHEARSTUDY
+
+![1D solutions](benchmarks/results/phasefield_1d.png)
+![Notched plate in tension](benchmarks/results/notched_tension.png)
+![Studies in tension](benchmarks/results/fracture_studies.png)
+![Notched plate in shear](benchmarks/results/notched_shear.png)
+![Studies in shear](benchmarks/results/shear_studies.png)
+
 ## Limitations
 
 - 2D, isotropic, static, dead loads, direct solver. No arc-length control: limit points cannot be passed under load control.
@@ -70,3 +107,13 @@ Displacements for Cook's membrane with T3, Q4 and Q8 also agree with scikit-fem 
 - Neunteufel et al. print lambda = 40 889.8. Their results are only reproduced with 400 889.8, which is used here.
 - De Souza Neto et al. (1996) was not accessible. The F-bar formulation was derived in docs/theory.md, not checked
   against the paper.
+- Miehe, Hofacker & Welschinger (2010) was not accessible. The reference curves are the digitised ones of the PhaseFieldX
+  project, which does not state figure, l or split. Agreement with them is a plausibility check, not a validation.
+- AT2 has no elastic limit: d is about 0.04 in the whole plate at the peak load, which softens the plate and adds surface energy
+  that belongs to no crack. The strength depends on l; l is a material parameter here, not a numerical one.
+- The effective toughness is Gc (1 + h/(2l)), i.e. +10 % for h = l/5. It is reported, not corrected.
+- With the history field d is not the minimiser of the energy. The surplus is recorded in every run; d can exceed 1
+  slightly (by about 1 to 3 %) next to a crack.
+- Quasi-static: at unstable growth the released energy is simply lost (about 26 % of the work in tension). The crack
+  arrives in one step, its real speed is not described.
+- The staggered scheme needs hundreds of passes per step while the crack grows. Shear runs therefore take long.

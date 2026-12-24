@@ -1,8 +1,12 @@
 """Influence of mesh size h, length scale l, tolerance and scheme on the notched plate in shear.
 
 Miehe split. Base case l = 0.015 mm, h = l/5 is read from notched_shear.py, run that first.
-One quantity is varied at a time. Takes about 15 minutes.
+One quantity is varied at a time. `--plot` only evaluates the saved CSV files.
+
+Scaled curves: if l is small compared to the crack length, crack growth obeys u, F ~ sqrt(Gc). With
+the discrete toughness Gc (1 + h/(2l)), F and u divided by sqrt(1 + h/(2l)) should not depend on h.
 """
+import sys
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -23,11 +27,12 @@ def run(name, l=L, ratio=5, step=3e-4, min_step=1e-5, **options):
 
 
 def main():
-    with ProcessPoolExecutor(3) as pool:
-        jobs = {name: pool.submit(run, name, **options) for name, options in CASES.items()}
-        out = {name: job.result() for name, job in jobs.items()}
-    data = np.genfromtxt(common.RESULTS / "shear_miehe_l15um.csv", delimiter=",", names=True)
-    out["base"] = {key: data[key] for key in data.dtype.names}
+    if "--plot" not in sys.argv:
+        with ProcessPoolExecutor(3) as pool:
+            for job in [pool.submit(run, name, **options) for name, options in CASES.items()]:
+                job.result()
+    files = {"base": "shear_miehe_l15um"} | {name: "shear_study_" + name for name in CASES}
+    out = {name: np.genfromtxt(common.RESULTS / f"{file}.csv", delimiter=",", names=True) for name, file in files.items()}
     u_ref, F_ref = plate.reference("shear")
 
     points = (0.0095, 0.0105, 0.0115, 0.0125)
@@ -39,7 +44,7 @@ def main():
         print(f"{name:15s} {F[i]:.4f}     {u[i]:.5f}   " + "".join(f"  {value:9.4f}" for value in rows[-1][3:]))
     common.save_csv("shear_studies", ["case", "F_peak", "u_peak", *(f"F_{1e3 * u:g}um" for u in points)], rows)
 
-    fig, axes = common.figure(1, 3, "Notched plate in shear, Miehe split: influence of h, l and the scheme")
+    fig, axes = common.figure(1, 4, "Notched plate in shear, Miehe split: influence of h, l and the scheme")
     blue, orange, green = common.SERIES
     panels = (("Mesh size, l = 0.015 mm", (("h_l2", orange, "h = l/2"), ("h_l3", green, "h = l/3"), ("base", blue, "h = l/5"))),
               ("Length scale, h = l/5", (("l_30um", orange, "l = 0.03 mm"), ("base", blue, "l = 0.015 mm"))),
@@ -51,6 +56,12 @@ def main():
             ax.plot(1e3 * out[name]["t"], out[name]["force"], color=color, label=label)
         ax.set(title=title, xlabel="displacement [µm]", ylabel="force [kN]", ylim=(0, 0.85))
         ax.legend(loc="upper left")
+    for name, ratio, color in (("h_l2", 2, orange), ("h_l3", 3, green), ("base", 5, blue)):
+        s = np.sqrt(1 + 1 / (2 * ratio))
+        axes[3].plot(1e3 * out[name]["t"] / s, out[name]["force"] / s, color=color, label=f"h = l/{ratio}")
+    axes[3].set(title="Mesh size, scaled with the discrete toughness", xlabel="u / √(1 + h/(2l)) [µm]",
+                ylabel="F / √(1 + h/(2l)) [kN]", ylim=(0, 0.85))
+    axes[3].legend(loc="upper left")
     common.save_figure(fig, "shear_studies")
 
 

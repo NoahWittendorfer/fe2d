@@ -1,22 +1,25 @@
 """Notched plate in shear for the three energy splits. Setup: notched_plate.py. l = 0.015 mm, h = l/5.
 
-With the Miehe or Amor split only the lower, tensile crack forms. Without a split the crack
-also grows where the material is compressed, which gives a second, unphysical branch. The mesh
-is refined along the expected path of each case; a path outside the fine zone would be visible
-in the figure. Takes several minutes.
+The top edge moves to the right, so the material below the notch tip is in tension and the crack
+must grow down to the right. Without a split tension and compression are equivalent: the path up
+to the right is as good as the one down. Both are refined in that case; the solution follows one
+of them, which one is decided by the small asymmetry of the mesh.
+The fine zone follows the paths found in a first run. Takes about an hour.
 """
 from concurrent.futures import ProcessPoolExecutor
 
 import _common as common
 import notched_plate as plate
 
-LOWER = [(0.5, 0.5), (0.58, 0.32), (0.7, 0.14), (0.85, 0.02), (1.0, 0.0)]
-UPPER = [(x, 1 - y) for x, y in LOWER]
+LOWER = [(0.5, 0.5), (0.58, 0.32), (0.7, 0.14), (0.85, 0.02), (1.0, 0.0)]                # Miehe split
+LOWER_2 = [(0.5, 0.5), (0.58, 0.38), (0.7, 0.2), (0.8, 0.1), (0.87, 0.08), (1.0, 0.07)]  # Amor, no split
+UPPER_2 = [(x, 1 - y) for x, y in LOWER_2]
+PATHS = {"none": [LOWER_2, UPPER_2], "amor": [LOWER_2], "miehe": [LOWER]}
 
 
 def run(split, l=0.015, ratio=5, t_end=0.0135, step=3e-4, min_step=1e-5, width=0.06, **options):
     name = f"shear_{split}_l{1e3 * l:g}um" + (f"_h{ratio:g}" if ratio != 5 else "")
-    mesh = plate.shear_mesh(l / ratio, [LOWER, UPPER] if split == "none" else [LOWER], width)
+    mesh = plate.shear_mesh(l / ratio, PATHS[split], width)
     return plate.simulate(name, mesh, "shear", split, l, t_end, step, min_step, vtu=True, **options)
 
 
