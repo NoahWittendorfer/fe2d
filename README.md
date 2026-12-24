@@ -22,6 +22,7 @@ Python 3.11+, also on Windows, inside a virtual environment:
     python benchmarks/shear_studies.py     # about 45 min, needs the CSV of notched_shear.py
     python benchmarks/rubber_sheet.py      # about 8 min
     python benchmarks/finite_strain_studies.py  # about 15 min, needs the CSV of rubber_sheet.py
+    python benchmarks/rubber_length_scale.py    # about 25 min, needs the CSV of rubber_sheet.py
     python -m pytest -m slow             # about 5 min
 
 ## Results
@@ -139,7 +140,23 @@ elastic runs and Griffith's criterion. The other four rows are predictions. Rupt
 - **The test data themselves** do not have one Gc: the energy release rate at the measured rupture is 2.00, 2.16, 2.43, 2.29, 2.15 N/mm, within 11 % of the mean.
 - **Not resolved:** Arunachala et al. quote 1.26 N/mm from Hocine et al. for crack initiation, about half the value found here at rupture.
 
+**The same five sheets with l = 0.5 mm**, h = l/5, mu and Gc unchanged:
+
+| a [mm] | Peak force, test / FE [N] | Error (l = 1 mm) | Rupture, test / FE [mm] | Error (l = 1 mm) | Against Griffith with 1.1 Gc (l = 1 mm) |
+|---|---|---|---|---|---|
+| 12 | 37.51 / 38.43 | +2.5 % (-4.0 %) | 63.60 / 63.15 | -0.7 % (-5.2 %) | -10.5 % (-14.5 %) |
+| 16 (calibration) | 33.77 / 33.01 | -2.3 % (-8.2 %) | 57.01 / 55.17 | -3.2 % (-7.0 %) | -8.4 % (-12.0 %) |
+| 20 | 28.81 / 28.40 | -1.4 % (-7.3 %) | 54.24 / 49.63 | -8.5 % (-12.0 %) | -7.3 % (-10.8 %) |
+| 24 | 24.99 / 24.16 | -3.3 % (-10.3 %) | 47.53 / 45.04 | -5.2 % (-9.3 %) | -7.0 % (-11.0 %) |
+| 28 | 20.11 / 19.72 | -1.9 % (-8.4 %) | 41.77 / 40.28 | -3.6 % (-8.6 %) | -8.5 % (-13.2 %) |
+
+- All sheets break later and lie closer to the test: peak force within 3.3 %, rupture 0.7 to 8.5 % too early.
+- **This is not convergence to the test.** Two errors partly cancel: the finite l lets the sheet break too early, the discrete toughness 1.1 Gc
+  too late. If the sheets approach Griffith with 1.1 Gc for l -> 0 at fixed h/l, they will overshoot the test for a = 12, 16, 24 and 28 mm
+  (by 2 to 11 %). l = 0.5 mm is therefore no better founded than l = 1 mm; choosing it for its agreement would be a calibration of l.
+
 ![Rubber sheet](benchmarks/results/rubber_sheet.png)
+![Rubber sheet, l = 0.5 mm](benchmarks/results/rubber_length_scale.png)
 ![Finite-strain studies](benchmarks/results/finite_strain_studies.png)
 
 ## Limitations
