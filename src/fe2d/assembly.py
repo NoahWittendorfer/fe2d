@@ -51,9 +51,14 @@ def element_stiffness(quad, A):
 
 
 def stiffness(mesh, quad, A):
-    """Global tangent: element matrices as COO triplets, duplicates summed in CSR."""
+    """Global tangent for the standard element."""
+    return assemble_matrix(mesh, element_stiffness(quad, A))
+
+
+def assemble_matrix(mesh, K_e):
+    """Element matrices K_e[e, a, i, b, k] as COO triplets, duplicates summed in CSR."""
     n_elems, n_a = mesh.elems.shape
-    K_e = element_stiffness(quad, A).reshape(n_elems, 2 * n_a, 2 * n_a)
+    K_e = K_e.reshape(n_elems, 2 * n_a, 2 * n_a)
     dofs = element_dofs(mesh.elems).reshape(n_elems, 2 * n_a)
     rows = np.broadcast_to(dofs[:, :, None], K_e.shape)
     cols = np.broadcast_to(dofs[:, None, :], K_e.shape)
