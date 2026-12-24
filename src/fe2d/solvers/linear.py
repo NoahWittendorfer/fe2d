@@ -5,6 +5,7 @@ import scipy.sparse.linalg as spla
 
 try:
     import pypardiso
+    from pypardiso.pardiso_wrapper import PyPardisoError
 except ImportError:
     pypardiso = None
 
@@ -64,7 +65,11 @@ class SPDSolver:
         if self._solver is None:
             self._solver = pypardiso.PyPardisoSolver(mtype=2)
             self._solver.set_phase(13)       # ordering, factorisation, solution
-        x = self._solver._call_pardiso(U, f[:, None])[:, 0]
+        try:
+            x = self._solver._call_pardiso(U, f[:, None])[:, 0]
+        except PyPardisoError as error:
+            raise np.linalg.LinAlgError("matrix is not positive definite: rigid body motion "
+                                        "possible or part of the mesh cut off?") from error
         self._solver.set_phase(23)           # factorisation, solution
         return x
 

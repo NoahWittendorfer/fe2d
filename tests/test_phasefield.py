@@ -122,3 +122,31 @@ def test_graded_line():
     h = np.diff(x)
     assert x[0] == 0 and np.isclose(x[-1], 1) and np.isclose(h.min(), 0.005, rtol=0.2)
     assert np.all(h > 0) and np.max(h[1:] / h[:-1]) < 1.2 + 1e-9
+
+
+def test_energy_balance_during_stable_crack_growth():
+    """Double cantilever, crack growing stably from t = 0.025 to 0.030 mm. work - elastic - surface
+    becomes negative, because the history field spends more than the released energy. The recorded
+    term `history` accounts for it (docs/theory.md, energy balance)."""
+    mesh = fm.cut(fm.rectangle(40, 20, 2.0, 1.0), 0.5, 0.5)
+    problem = PhaseFieldFracture(mesh, SPLITS["none"](LAM, MU), 2.7e-3, 0.1)
+    left, support = mesh.node_set("left"), mesh.node_at([2, 0.5])
+    upper = np.isin(left, mesh.elems[mesh.nodes[mesh.elems].mean(axis=1)[:, 1] > 0.5])
+    bc = Dirichlet().fix(left, 1, np.where(upper, 0.5, -0.5)).fix(support, 0).fix(support, 1)
+    r = StaggeredSolver(problem, bc, tol=1e-4).run(0.030, 1e-3, 1e-5, 1e-3, snapshots=(0.025,))
+    first = np.argmin(abs(r["t"] - 0.025))
+    crack_growth = (r["surface"][-1] - r["surface"][first]) / (2.7e-3 * 1.26)
+    gap = r["work"] - r["elastic"] - r["surface"]
+    drift, closed = np.diff(gap[[first, -1]])[0], np.diff((gap + r["history"])[[first, -1]])[0]
+    assert crack_growth > 0.05
+    assert drift < -2e-3 * r["work"][-1]
+    assert abs(closed) < 0.2 * abs(drift)
+
+
+def test_a_plate_without_support_gives_a_clear_error():
+    pytest.importorskip("pypardiso")
+    mesh, problem = small_plate()
+    bc = Dirichlet().fix(mesh.node_set("top"), 1, 1.0)
+    solver = StaggeredSolver(problem, bc, backend="pardiso")
+    with pytest.raises(np.linalg.LinAlgError, match="rigid body"):
+        solver.step(solver.initial_state(), 1e-3)

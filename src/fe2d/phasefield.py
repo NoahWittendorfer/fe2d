@@ -13,7 +13,7 @@ from .assembly import Quadrature, SymmetricAssembler, element_dofs, element_stif
 
 class PhaseFieldFracture:
     def __init__(self, mesh, split, Gc, l, k=1e-7, thickness=1.0):
-        self.mesh, self.split, self.Gc, self.l, self.k = mesh, split, Gc, l, k
+        self.mesh, self.split, self.Gc, self.l, self.k, self.thickness = mesh, split, Gc, l, k, thickness
         # two points per direction also for T3: the mass term N_a N_b is quadratic
         self.quad = Quadrature(mesh, max(2, mesh.element.n_stiffness), thickness)
         N, dN, dV = self.quad.N, self.quad.dNdX, self.quad.dV

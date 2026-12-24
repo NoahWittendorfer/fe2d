@@ -51,10 +51,18 @@ Voigt is used for output and theory only, not in the element kernel.
   `InvertedElement`; the solver halves the search step or cuts the load step back.
 - Relative residual tolerance 1e-9. For nu = 0.499 the round-off floor is about 1e-11.
 
-## Phase-field length scale (phases 3, 4)
-AT2: `gamma = d^2/(2 l) + l/2 |grad d|^2`, so the 1D profile is `exp(-|x|/l)`.
-`d = 0` intact, `d = 1` broken, `g(d) = (1-d)^2 + k`. Use `h <= l/5` along the
-crack path. History field `H` is updated from the last converged load step.
+## Phase field (phases 3, 4)
+- AT2: `gamma = d^2/(2 l) + l/2 |grad d|^2`, so the 1D profile is `exp(-|x|/l)`.
+  `d = 0` intact, `d = 1` broken, `g(d) = (1-d)^2 + k`, `k = 1e-7`. Use `h <= l/5` along the
+  crack path; the discrete toughness is `Gc (1 + h/(2 l))` and is not corrected.
+- `H` in `phasefield.py` and `staggered.py` is the history field at the quadrature points, updated
+  from the last converged step. In `materials/` `H` is the displacement gradient.
+- Splits: `plus(H)` returns `psi_plus, sigma_plus, C_plus`; the minus part is the rest of Hooke's law.
+- A step has converged if `d` changes by at most 1e-3 at every node between two passes and the
+  relative equilibrium residual is below 1e-6. Do not use a residual norm for `d`.
+- Prescribed displacements are `t * bc.values`; `force` is work-conjugate to `t`.
+- Energy balance is recorded in every run: `work - elastic - surface + history` is zero before the
+  crack grows and may only increase, at crack jumps. `history` is the surplus of the history field.
 
 ## Reference elements
 Q4/Q8 on `[-1,1]^2`, corners counter-clockwise from (-1,-1), then the midsides of
@@ -63,5 +71,5 @@ edges 1-2, 2-3, 3-4, 4-1 (same order as gmsh and VTK). T3 on (0,0), (1,0), (0,1)
 ## Commands (virtual environment active)
 - `pip install -r requirements.txt`
 - `python -m pytest`            fast tests
-- `python -m pytest -m slow`    long tests (about 1 min)
-- `python benchmarks/<name>.py` one benchmark; plot and CSV go to `benchmarks/results/`
+- `python -m pytest -m slow`    long tests (about 3 min)
+- `python benchmarks/<name>.py` one benchmark, fracture 5 to 15 min; plot and CSV go to `benchmarks/results/`

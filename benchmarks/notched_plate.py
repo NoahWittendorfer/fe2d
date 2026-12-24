@@ -100,18 +100,28 @@ def broken(records, fraction=0.02):
     return records[-1]["force"] < fraction * max(r["force"] for r in records)
 
 
-COLUMNS = ["t", "force", "work", "elastic", "surface", "d_max", "passes", "step"]
+COLUMNS = ["t", "force", "work", "elastic", "surface", "history", "d_max", "passes", "step"]
 
 
-def simulate(name, mesh, case, split, l, t_end, step, min_step, max_dd=0.2, k=1e-7, vtu=False, **options):
+def progress(name, every=10):
+    """Stop criterion that also prints every tenth step."""
+    def stop(records):
+        if len(records) % every == 0:
+            r = records[-1]
+            print(f"  {name}: step {len(records) - 1}, u = {r['t']:.5f} mm, F = {r['force']:.4f} kN", flush=True)
+        return broken(records)
+    return stop
+
+
+def simulate(name, mesh, case, split, l, t_end, step, min_step, k=1e-7, vtu=False, **options):
     """Run one case; saves <name>.csv and returns the curves and the final phase field."""
     start = time.perf_counter()
     problem = PhaseFieldFracture(mesh, SPLITS[split](LAM, MU), GC, l, k)
     solver = StaggeredSolver(problem, conditions(mesh, case), **options)
-    result = solver.run(t_end, step, min_step, step, max_dd=max_dd, stop=broken)
+    result = solver.run(t_end, step, min_step, step, stop=progress(name))
     out = {c: result[c] for c in COLUMNS}
     out |= dict(name=name, d=result.state.d, nodes=mesh.nodes, elems=mesh.elems, l=l, split=split,
-                gap=out["work"] - out["elastic"] - out["surface"], seconds=time.perf_counter() - start,
+                gap=out["work"] - out["elastic"] - out["surface"] + out["history"], seconds=time.perf_counter() - start,
                 rejected=result.rejected, crack_energy=crack_surface_energy(solver, result.state.H))
     common.save_csv(name, [*COLUMNS, "gap"], np.column_stack([out[c] for c in [*COLUMNS, "gap"]]).tolist())
     if vtu:
@@ -155,10 +165,10 @@ def report(outs, case):
         rms = np.sqrt(np.mean((o["force"][before] - np.interp(o["t"][before], u_ref, F_ref))**2)) / F_ref[i]
         drop = np.diff(o["gap"])
         rows.append([o["name"], o["split"], o["l"], o["force"][j], o["force"][j] / F_ref[i] - 1, o["t"][j],
-                     o["t"][j] / u_ref[i] - 1, rms, o["gap"][:j + 1].min() / o["work"][j], drop.max() / o["work"][-1]])
+                     o["t"][j] / u_ref[i] - 1, rms, np.abs(o["gap"][:j + 1]).max() / o["work"][j], drop.max() / o["work"][-1]])
         print(f"{o['name']:28s} peak {rows[-1][3]:.4f} kN ({100 * rows[-1][4]:+.1f} %) at {rows[-1][5]:.5f} mm"
               f" ({100 * rows[-1][6]:+.1f} %), pre-peak rms {100 * rms:.1f} % of the peak,"
-              f" energy gap before the peak {100 * rows[-1][8]:+.2f} %, largest jump {100 * rows[-1][9]:.1f} % of the work")
+              f" energy gap before the peak {100 * rows[-1][8]:.2f} %, largest jump {100 * rows[-1][9]:.1f} % of the work")
     common.save_csv(f"notched_{case}_summary", ["name", "split", "l", "F_peak", "rel_error_F", "u_peak", "rel_error_u",
                                                 "rms_prepeak", "gap_prepeak", "largest_jump"], rows)
     return rows
@@ -177,7 +187,9 @@ def draw_crack(ax, out, title):
 
 def draw_energies(ax, out, title):
     scale = 1e3                                                      # kN mm = J, plotted in mJ
-    for key, color, label in (("work", common.INK, "external work"), ("elastic", common.SERIES[0], "elastic"),
-                              ("surface", common.SERIES[1], "surface"), ("gap", common.SERIES[2], "work − elastic − surface")):
+    for key, color, label in (("work", common.INK, "external work W"), ("elastic", common.SERIES[0], "elastic"),
+                              ("surface", common.SERIES[1], "surface"),
+                              ("history", "#8b5fd3", "surplus of the history field"),
+                              ("gap", common.SERIES[2], "released in jumps (gap)")):
         ax.plot(1e3 * out["t"], scale * out[key], color=color, label=label)
     ax.set(title=title, xlabel="displacement [µm]", ylabel="energy [mJ]")

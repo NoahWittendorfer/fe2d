@@ -263,7 +263,7 @@ $$ \int \delta u_{i,J}\,(g\,\sigma^+_{iJ}+\sigma^-_{iJ})\,\mathrm dV=0,\qquad
 
 **Irreversibility.** $\psi^+$ in the second equation is replaced by the history field
 $\mathcal H(\mathbf X,t)=\max_{\tau\le t}\psi^+(\boldsymbol\varepsilon(\mathbf X,\tau))$ (Miehe et al. 2010). Then $d$ does not decrease on unloading.
-With $\mathcal H\neq\psi^+$ the equation is no longer the derivative of $E$, so the energy balance is a check, not an identity.
+With $\mathcal H\neq\psi^+$ the equation is no longer the derivative of $E$, see *Energy balance*.
 
 ## Discretisation
 
@@ -304,7 +304,8 @@ $E$ is convex in $\mathbf u$ and in $d$ separately, but not in both together. Ea
 - **Converged** if $\max_a|\Delta d_a|\le10^{-3}$ between two passes and $\|\mathbf R_F\|\le10^{-6}\|\mathbf R\|$. A relative residual of the
   phase-field equation is not suitable: $\mathcal H$ inside a crack is so large that it hides the error at the crack tip.
 - **History:** $\mathcal H_n$ comes from the last accepted step, so iterates never enter it.
-- **Step size:** a step is rejected and cut to a quarter if $d$ grows by more than 0.2 at any node. At the minimum step any growth is accepted.
+- **Step size:** a step is rejected and cut to a quarter if the surface energy grows by more than $2lG_c$, i.e. the crack by about $2l$.
+  At the minimum step any growth is accepted, because no step is small enough for an unstable crack.
 - **One-pass scheme** (Miehe et al. 2010): $d$ is computed once per step from $\mathcal H_n$. $d$ lags behind $\mathbf u$, so the steps must be small.
 
 ## One-dimensional solutions
@@ -332,6 +333,17 @@ surface energy. The crack energy is therefore measured with $\mathcal H$ kept on
 
 ## Energy balance
 
-External work by the trapezoidal rule, $W_{n+1}=W_n+\frac12(F_n+F_{n+1})(t_{n+1}-t_n)$, against elastic and surface energy. For stable growth
-$W-E_{el}-E_s\to0$ with the step size. If the crack jumps, no quasi-static equilibrium path exists: the released energy exceeds the surface
-energy (in reality it becomes kinetic energy), and $W-E_{el}-E_s$ increases by a positive amount.
+External work by the trapezoidal rule, $W_{n+1}=W_n+\frac12(F_n+F_{n+1})(t_{n+1}-t_n)$, against elastic and surface energy. Testing the
+phase-field equation with $\dot d$ gives the rate of the surface energy, and equilibrium gives $\dot W$:
+
+$$ \dot E_s=\int2(1-d)\,\mathcal H\,\dot d\,\mathrm dV,\qquad
+   \dot W-\dot E_{el}=\int2(1-d)\,\psi^+\,\dot d\,\mathrm dV . $$
+
+$$ \Rightarrow\quad \dot W-\dot E_{el}-\dot E_s=-\int2(1-d)\,(\mathcal H-\psi^+)\,\dot d\,\mathrm dV=:-\dot E_{\mathcal H}\le0 . $$
+
+- **Before the crack grows** $\mathcal H=\psi^+$ and the gap $W-E_{el}-E_s$ is zero up to the trapezoidal rule.
+- **Stable growth:** where $\psi^+$ has dropped but $d$ still grows, the history field spends more surface energy than the elastic energy
+  releases. The gap becomes slightly negative. This is a property of the model, not a numerical error: with the recorded term
+  $E_{\mathcal H}$ (`history`) the balance closes.
+- **Crack jump:** no quasi-static equilibrium path exists. The released energy exceeds the surface energy (in reality it becomes kinetic
+  energy), and $W-E_{el}-E_s+E_{\mathcal H}$ increases by a positive amount.

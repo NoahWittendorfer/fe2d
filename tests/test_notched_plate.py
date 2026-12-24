@@ -67,7 +67,7 @@ def coarse_tension():
 def test_plate_breaks_and_the_energy_balance_holds(coarse_tension):
     """Before the peak the balance closes to 0.1 % of the work, afterwards energy is only lost."""
     _, r = coarse_tension
-    gap, peak = r["work"] - r["elastic"] - r["surface"], np.argmax(r["force"])
+    gap, peak = r["work"] - r["elastic"] - r["surface"] + r["history"], np.argmax(r["force"])
     assert r["force"][-1] < 0.02 * r["force"].max()
     assert np.all(abs(gap[:peak + 1]) < 1e-3 * r["work"][peak])
     assert gap[-1] > 0.1 * r["work"][-1]
@@ -81,3 +81,15 @@ def test_crack_is_straight_with_the_expected_surface_energy(coarse_tension):
     assert np.isclose(plate.crack_energy_per_length(out, 0.6, 0.9), 1.26, rtol=0.02)
     broken = mesh.nodes[d > 0.9]
     assert broken[:, 0].max() > 0.99 and np.all(abs(broken[:, 1] - 0.5) < 0.01)
+
+
+@pytest.mark.slow
+def test_peak_force_against_the_digitised_curve():
+    """h = l/5, no split: peak force and displacement within 3 % of the unverified reference."""
+    mesh = plate.tension_mesh(0.003, 0.015)
+    problem = PhaseFieldFracture(mesh, NoSplit(plate.LAM, plate.MU), plate.GC, 0.015)
+    r = StaggeredSolver(problem, plate.conditions(mesh, "tension")).run(8e-3, 4e-4, 1e-5, 4e-4, stop=plate.broken)
+    u, F = plate.reference("tension")
+    peak = np.argmax(r["force"])
+    assert np.isclose(r["force"][peak], F.max(), rtol=0.03)
+    assert np.isclose(r["t"][peak], u[np.argmax(F)], rtol=0.03)
