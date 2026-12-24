@@ -34,7 +34,7 @@ def times(factor, tensor):
 
 class NoSplit:
     """psi_plus = psi: the crack also forms under compression and does not close."""
-
+    convex = True                      # K is positive definite for every d
     def __init__(self, lam, mu):
         self.lam, self.mu = lam, mu
         self.C = lam * II + 2 * mu * IDENTITY
@@ -45,6 +45,9 @@ class NoSplit:
         tr = trace(eps)
         psi = self.lam / 2 * tr**2 + self.mu * np.sum(eps**2, axis=(-2, -1))
         return psi, self.lam * times(tr, I) + 2 * self.mu * eps, self.C
+
+    def total(self, H):
+        return self.hooke(H)
 
     def plus(self, H):
         return self.hooke(H)

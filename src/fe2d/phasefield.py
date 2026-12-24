@@ -1,4 +1,7 @@
-"""Phase-field model of brittle fracture, small strain, AT2. Notation as in docs/theory.md.
+"""Phase-field model of brittle fracture, AT2. Notation as in docs/theory.md.
+
+Small strain with the splits of materials/split.py. With the energies of materials/finite_split.py
+the same equations hold in the reference configuration: sigma is then P, C is A = dP/dF.
 
     E(u, d) = int g(d) psi_plus(eps) + psi_minus(eps) dV + int Gc gamma(d, grad d) dV
     gamma = d^2 / (2 l) + l/2 |grad d|^2,   g(d) = (1 - d)^2 + k
@@ -26,7 +29,7 @@ class PhaseFieldFracture:
 
     # --- fields at the quadrature points ----------------------------------------------------
     def strain(self, u):
-        """H_iJ = u_i,J; the splits use its symmetric part"""
+        """H_iJ = u_i,J; the small-strain splits use its symmetric part"""
         return (self.G @ u).reshape(self.quad.dV.shape + (2, 2))
 
     def d_q(self, d):
@@ -38,20 +41,20 @@ class PhaseFieldFracture:
 
     # --- displacement problem, d fixed --------------------------------------------------------
     def evaluate(self, u):
-        """Everything that depends on u only: ((psi, sigma, C)_plus, (psi, sigma)) at the points"""
+        """Everything that depends on u only: (psi, sigma, C)_plus and (psi, sigma, C) at the points"""
         H = self.strain(u)
-        return self.split.plus(H), self.split.hooke(H)[:2]
+        return self.split.plus(H), self.split.total(H)
 
     def force(self, response, d):
         """f_ai = int (g sigma_plus + sigma_minus)_iJ N_a,J dV,  sigma_minus = sigma - sigma_plus"""
-        (_, sigma_plus, _), (_, sigma) = response
+        (_, sigma_plus, _), (_, sigma, _) = response
         sigma_d = sigma + (self.g(d) - 1)[..., None, None] * sigma_plus
         return self.G_T @ (sigma_d * self.quad.dV[..., None, None]).ravel()
 
     def element_tangent(self, response, d):
         """K_aibk = int N_a,J (g C_plus + C_minus)_iJkL N_b,L dV"""
-        C_plus = response[0][2]
-        return element_stiffness(self.quad, self.split.C + (self.g(d) - 1)[..., None, None, None, None] * C_plus)
+        (_, _, C_plus), (_, _, C) = response
+        return element_stiffness(self.quad, C + (self.g(d) - 1)[..., None, None, None, None] * C_plus)
 
     def displacement_assembler(self, free):
         dofs = element_dofs(self.mesh.elems).reshape(len(self.mesh.elems), -1)
@@ -81,7 +84,7 @@ class PhaseFieldFracture:
     # --- energies -------------------------------------------------------------------------------
     def elastic_energy(self, response, d):
         """int g psi_plus + psi_minus dV"""
-        (psi_plus, _, _), (psi, _) = response
+        (psi_plus, _, _), (psi, _, _) = response
         return np.sum((psi + (self.g(d) - 1) * psi_plus) * self.quad.dV)
 
     def surface_energy(self, d):

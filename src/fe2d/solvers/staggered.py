@@ -13,7 +13,8 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from ..assembly import assemble_vector, element_dofs
-from .linear import SPDSolver
+from ..materials.neo_hookean import InvertedElement
+from .linear import SymmetricSolver
 
 
 class StepFailed(Exception):
@@ -56,7 +57,8 @@ class StaggeredSolver:
         self.cracked = np.asarray(cracked, dtype=int)
         self.F_d = np.setdiff1d(np.arange(mesh.n_nodes), self.cracked)
         self.K_u, self.K_d = problem.displacement_assembler(self.F), problem.phase_field_assembler(self.F_d)
-        self.solver_u, self.solver_d = SPDSolver(backend), SPDSolver(backend)
+        self.solver_u = SymmetricSolver(backend, definite=problem.split.convex)
+        self.solver_d = SymmetricSolver(backend)
 
     def initial_state(self):
         d = np.zeros(self.problem.mesh.n_nodes)
@@ -74,6 +76,8 @@ class StaggeredSolver:
     def newton(self, u, response, d, t):
         """One Newton iteration for R(u; d) = 0 with u_D = t u_bar.
 
+        Finite strain: the step is halved while the new state has J <= 0. Then u_D = t u_bar is not
+        reached yet and the residual is no measure of convergence.
         Returns u, its response, R and the relative residual || R_F || / || R ||.
         """
         p = self.problem
@@ -82,11 +86,19 @@ class StaggeredSolver:
         du[self.D] = t * self.u_bar - u[self.D]
         f = p.force(response, d) + self._apply(K_e, du)      # the prescribed increment enters as K_FD du_D
         du[self.F] = self.solver_u.solve(self.K_u.matrix(K_e), -f[self.F])
-        u = u + du
-        response = p.evaluate(u)
+        for s in 0.5**np.arange(15):
+            try:
+                response = p.evaluate(u + s * du)
+                break
+            except InvertedElement:
+                pass
+        else:
+            raise StepFailed("J <= 0 along the whole search direction")
+        u = u + s * du
         R = p.force(response, d)
         scale = np.linalg.norm(R)
-        return u, response, R, np.linalg.norm(R[self.F]) / scale if scale else 0.0
+        error = np.linalg.norm(R[self.F]) / scale if scale else 0.0
+        return u, response, R, error if s == 1 else np.inf
 
     def _apply(self, K_e, u):
         """K u from the element matrices, for all DOFs"""

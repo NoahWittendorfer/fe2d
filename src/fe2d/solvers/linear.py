@@ -45,25 +45,26 @@ def solve_sparse(K, f, backend="auto"):
     raise ValueError(f"unknown backend {backend!r}")
 
 
-class SPDSolver:
-    """Repeated direct solution with symmetric positive definite matrices of one sparsity pattern.
+class SymmetricSolver:
+    """Repeated direct solution with symmetric matrices of one sparsity pattern.
 
     The matrix is passed as its upper triangle in CSR format. PARDISO keeps the fill-in
     reducing ordering of the first call and only repeats the numerical factorisation.
+    definite: positive definite, Cholesky (faster, and an indefinite matrix is reported); else LDL^T.
     """
 
-    def __init__(self, backend="auto"):
+    def __init__(self, backend="auto", definite=True):
         if backend == "auto":
             backend = "pardiso" if pypardiso is not None else "scipy"
-        self.backend = backend
+        self.backend, self.definite = backend, definite
         self._solver = None
 
     def solve(self, U, f):
         if self.backend == "scipy":
             K = U + sp.triu(U, 1).T
-            return spla.splu(K.tocsc(), permc_spec="MMD_AT_PLUS_A", options={"SymmetricMode": True}).solve(f)
+            return spla.splu(K.tocsc(), permc_spec="MMD_AT_PLUS_A", options={"SymmetricMode": self.definite}).solve(f)
         if self._solver is None:
-            self._solver = pypardiso.PyPardisoSolver(mtype=2)
+            self._solver = pypardiso.PyPardisoSolver(mtype=2 if self.definite else -2)
             self._solver.set_phase(13)       # ordering, factorisation, solution
         try:
             x = self._solver._call_pardiso(U, f[:, None])[:, 0]

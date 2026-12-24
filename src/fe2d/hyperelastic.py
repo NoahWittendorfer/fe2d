@@ -7,11 +7,7 @@ import numpy as np
 
 from .assembly import Quadrature, assemble_matrix, assemble_vector, element_stiffness
 from .elements import Q4
-from .materials.neo_hookean import det, inverse_transpose
-
-
-class InvertedElement(Exception):
-    """J <= 0 at a quadrature point: the trial displacement is not admissible."""
+from .materials.neo_hookean import InvertedElement, det, inverse_transpose
 
 
 def _deformation_gradient(u_e, dNdX):

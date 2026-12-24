@@ -9,6 +9,10 @@ I = np.eye(2)
 IDENTITY_4 = np.einsum("ik,JL->iJkL", I, I)        # dF_iJ / dF_kL
 
 
+class InvertedElement(Exception):
+    """J <= 0 at a quadrature point: the trial displacement is not admissible."""
+
+
 def det(F):
     return F[..., 0, 0] * F[..., 1, 1] - F[..., 0, 1] * F[..., 1, 0]
 
