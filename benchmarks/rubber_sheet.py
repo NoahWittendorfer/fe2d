@@ -63,7 +63,7 @@ def simulate(a, mu, Gc, h=L / 5, l=L, t_end=80.0, step=2.0, min_step=0.02, stop=
     return out | dict(mesh=mesh, state=result.state, snapshots=result.snapshots)
 
 
-def elastic_sheet(a, t_end=66.0):
+def elastic_sheet(a, t_end=80.0):
     """Curves for mu = 1 without damage (Gc -> infinity). F and the energy are proportional to mu."""
     out = simulate(a, 1.0, 1e9, h=0.5, t_end=t_end)
     return out["t"], out["force"], out["elastic"]
@@ -72,6 +72,13 @@ def elastic_sheet(a, t_end=66.0):
 def energy_release_rate(curves, a, da=1.0):
     """G / mu = -dU/da / (2 t) at fixed displacement, two crack tips. Central difference."""
     return curves[a][0], -(curves[a + da][2] - curves[a - da][2]) / (2 * da) / (2 * THICKNESS)
+
+
+def griffith_rupture(u, G, Gc):
+    """Displacement at which G(a, u) reaches Gc"""
+    if not G[0] < Gc < G[-1]:
+        raise ValueError("G does not reach Gc within the computed displacements")
+    return np.interp(Gc, G, u)
 
 
 def calibrate(curves):
@@ -99,7 +106,7 @@ def main():
         griffith = {}
         for a in NOTCHES:                                             # rupture where G(a, u) = Gc
             u, G = energy_release_rate(curves, a)
-            griffith[a] = np.interp(Gc, mu * G, u)
+            griffith[a] = griffith_rupture(u, mu * G, Gc)
         outs = dict(zip(NOTCHES, pool.map(run, NOTCHES, [mu] * 5, [Gc] * 5, griffith.values())))
 
     rows = []

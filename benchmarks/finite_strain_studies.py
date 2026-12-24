@@ -79,7 +79,7 @@ def main():
     print(f"\nrubber sheet, a = {A} mm, experiment: rupture at {u_exp:.2f} mm\n case         peak [N]  rupture [mm]  Griffith [mm]  difference")
     for name, (t, F) in sheets.items():
         h, l = SHEETS[name].get("h", 0.2), SHEETS[name].get("l", 1.0)
-        u_g, u_c = np.interp(Gc * (1 + h / (2 * l)), mu * G, u), rubber.rupture(t, F)
+        u_g, u_c = rubber.griffith_rupture(u, mu * G, Gc * (1 + h / (2 * l))), rubber.rupture(t, F)
         table.append([name, h, l, 1e3 * F.max(), u_c, u_g, u_c / u_g - 1])
         print(f"{name:12s} {table[-1][3]:7.2f}  {u_c:8.2f}      {u_g:8.2f}       {100 * table[-1][6]:+.1f} %")
     common.save_csv("rubber_sheet_studies", ["case", "h", "l", "F_peak", "u_rupture", "u_griffith", "difference"], table)

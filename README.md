@@ -124,7 +124,7 @@ elastic runs and Griffith's criterion. The other four rows are predictions. Rupt
 
 | a [mm] | Peak force, test / FE [N] | Error | Rupture, test / FE [mm] | Error | Rupture by Griffith [mm] | Error |
 |---|---|---|---|---|---|---|
-| 12 | 37.51 / 36.00 | -4.0 % | 63.60 / 60.29 | -5.2 % | 66.00 | +3.8 % |
+| 12 | 37.51 / 36.00 | -4.0 % | 63.60 / 60.29 | -5.2 % | 66.64 | +4.8 % |
 | 16 (calibration) | 33.77 / 31.01 | -8.2 % | 57.01 / 52.99 | -7.0 % | 57.01 | 0, by construction |
 | 20 | 28.81 / 26.70 | -7.3 % | 54.24 / 47.73 | -12.0 % | 50.74 | -6.5 % |
 | 24 | 24.99 / 22.41 | -10.3 % | 47.53 / 43.11 | -9.3 % | 46.01 | -3.2 % |
