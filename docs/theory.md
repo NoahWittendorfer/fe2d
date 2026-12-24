@@ -401,7 +401,8 @@ $$ W=\tfrac\mu2(\mathbf F:\mathbf F+J^{-2}-3),\qquad \mathbf P=\mu(\mathbf F-J^{
 ## Small-strain limit
 
 With $\mathbf u\to\epsilon\mathbf u$ the energy scales with $\epsilon^2$. If $G_c$ is scaled with $\epsilon^2$ too, $d$ does not depend on $\epsilon$ to leading
-order, and the scaled force converges to the phase 3 result with an error $O(\epsilon)$. This is tested through complete fracture.
+order, and the scaled force converges to the phase 3 result with an error $O(\epsilon)$. This is tested up to the peak force. The jump after
+it starts where equilibrium is only just lost, so its load step may differ by one.
 
 ## Calibration and Griffith's criterion for the rubber sheet
 
@@ -411,3 +412,7 @@ $$ G(a,u)=-\frac1{2t}\frac{\partial U(a,u)}{\partial a} . $$
 
 $U$ and $G$ are proportional to $\mu$. So $\mu$ follows from one loading curve and $G_c=G(a,u_c)$ from the rupture displacement $u_c$ of the same
 test, without any phase-field run. The phase-field result can then be compared with the experiment and with Griffith's criterion $G(a,u)=G_c$.
+
+The two criteria agree only for $l$ small against $a$ and the ligament. For finite $l$ the AT2 sheet softens around the notch tip before the
+crack grows and breaks earlier. The discretisation acts the other way, through the discrete toughness $G_c(1+h/(2l))$. Studies
+of $l$ are therefore compared with Griffith's criterion for the discrete toughness.

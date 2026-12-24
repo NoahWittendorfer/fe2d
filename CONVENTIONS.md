@@ -60,6 +60,10 @@ Voigt is used for output and theory only, not in the element kernel.
 - Splits: `plus(H)` returns `psi_plus, sigma_plus, C_plus`; the minus part is the rest of Hooke's law.
 - A step has converged if `d` changes by at most 1e-3 at every node between two passes and the
   relative equilibrium residual is below 1e-6. Do not use a residual norm for `d`.
+- Finite-strain energies (`finite_split.py`) have the same interface: `plus(H)` returns `W_plus, P_plus, A_plus`.
+  `VolumetricSplit` is plane strain, `IncompressibleSheet` plane stress. `finite_strain = True` selects LDL^T and the
+  step control on J. `Gc` and `l` refer to the undeformed body.
+- `run` raises `RunFailed` if the smallest step fails; its `result` holds the accepted steps.
 - Prescribed displacements are `t * bc.values`; `force` is work-conjugate to `t`.
 - Energy balance is recorded in every run: `work - elastic - surface + history` is zero before the
   crack grows and may only increase, at crack jumps. `history` is the surplus of the history field.
@@ -71,5 +75,5 @@ edges 1-2, 2-3, 3-4, 4-1 (same order as gmsh and VTK). T3 on (0,0), (1,0), (0,1)
 ## Commands (virtual environment active)
 - `pip install -r requirements.txt`
 - `python -m pytest`            fast tests
-- `python -m pytest -m slow`    long tests (about 3 min)
+- `python -m pytest -m slow`    long tests (about 5 min)
 - `python benchmarks/<name>.py` one benchmark, fracture 10 min to 1 h; plot and CSV go to `benchmarks/results/`

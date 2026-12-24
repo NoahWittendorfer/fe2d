@@ -1,7 +1,7 @@
 # fe2d
 
 2D nonlinear finite elements in Python, written from scratch: linear elasticity, finite-strain
-hyperelasticity and small-strain phase-field fracture (done), finite-strain phase-field fracture (planned). Conventions: [CONVENTIONS.md](CONVENTIONS.md). Derivations:
+hyperelasticity, phase-field fracture at small and at finite strain. Conventions: [CONVENTIONS.md](CONVENTIONS.md). Derivations:
 [docs/theory.md](docs/theory.md).
 
 ## Install and run
@@ -20,7 +20,9 @@ Python 3.11+, also on Windows, inside a virtual environment:
     python benchmarks/fracture_studies.py  # about 20 min
     python benchmarks/notched_shear.py     # about 1 h
     python benchmarks/shear_studies.py     # about 45 min, needs the CSV of notched_shear.py
-    python -m pytest -m slow             # 2 to 4 min
+    python benchmarks/rubber_sheet.py      # about 8 min
+    python benchmarks/finite_strain_studies.py  # about 15 min, needs the CSV of rubber_sheet.py
+    python -m pytest -m slow             # about 5 min
 
 ## Results
 
@@ -106,10 +108,44 @@ The notched plate in shear, Miehe split (base case l = 0.015 mm, h = l/5):
 ![Notched plate in shear](benchmarks/results/notched_shear.png)
 ![Studies in shear](benchmarks/results/shear_studies.png)
 
+### Phase 4: finite-strain phase-field fracture (AT2)
+
+| Benchmark | Reference | This code | Error | Source |
+|---|---|---|---|---|
+| P, A of both energies and their degraded parts; force and tangent with damage | finite differences | equal | tests | analytical |
+| Notched plate, strain scale e = 0.1 / 1 / 10 / 30, curve up to the peak | phase 3, Amor split | - | 0.06 / 0.6 / 4.6 / 15 % of the peak | phase 3; first order in e |
+| Rubber sheet: surface energy per area / Gc, middle of the ligament | 1.100 | 1.103 | +0.3 % | 1 + h/(2l) |
+| Rubber sheet: energy balance before the crack jump | 0 | - | <= 0.04 % of the work | analytical |
+
+**Double-edge-notched rubber sheet** (SBR, 80 x 200 x 3 mm, plane stress, incompressible neo-Hookean, l = 1 mm, h = l/5). The curves are those
+of Hocine et al. (2002), read from Fig. 4(b) of Arunachala et al., CMAME 410 (2023) 115982; the original was not
+accessible, so they are **unverified**. mu = 0.2325 N/mm^2 and Gc = 2.159 N/mm come from the test with a = 16 mm only, with
+elastic runs and Griffith's criterion. The other four rows are predictions. Rupture: force down to half of its peak.
+
+| a [mm] | Peak force, test / FE [N] | Error | Rupture, test / FE [mm] | Error | Rupture by Griffith [mm] | Error |
+|---|---|---|---|---|---|---|
+| 12 | 37.51 / 36.00 | -4.0 % | 63.60 / 60.29 | -5.2 % | 66.00 | +3.8 % |
+| 16 (calibration) | 33.77 / 31.01 | -8.2 % | 57.01 / 52.99 | -7.0 % | 57.01 | 0, by construction |
+| 20 | 28.81 / 26.70 | -7.3 % | 54.24 / 47.73 | -12.0 % | 50.74 | -6.5 % |
+| 24 | 24.99 / 22.41 | -10.3 % | 47.53 / 43.11 | -9.3 % | 46.01 | -3.2 % |
+| 28 | 20.11 / 18.42 | -8.4 % | 41.77 / 38.19 | -8.6 % | 41.83 | +0.1 % |
+
+- **The trend with a is predicted, but every sheet breaks 5 to 12 % too early,** the calibration sheet included. Gc was calibrated with
+  a sharp crack; the phase-field sheet with l = 1 mm softens around the notch tip and breaks before G reaches Gc. Gc was not refitted to hide this.
+- **Influence of l** (a = 28 mm, h = l/5): l = 2 / 1 / 0.5 mm breaks 18.1 / 13.2 / 8.5 % before Griffith's criterion with the discrete toughness
+  Gc (1 + h/(2l)). The difference falls with l; that it vanishes is not shown.
+- **Influence of h** (l = 1 mm): rupture at 40.57 / 39.28 / 38.20 / 37.38 mm for h = l/2, l/3, l/5, l/10. Relative to Griffith with the discrete
+  toughness that is a constant 13 to 14 %, so the mesh acts through the toughness only. The good agreement of the coarse mesh with the test (41.77 mm) is accidental.
+- **The test data themselves** do not have one Gc: the energy release rate at the measured rupture is 2.00, 2.16, 2.43, 2.29, 2.15 N/mm, within 11 % of the mean.
+- **Not resolved:** Arunachala et al. quote 1.26 N/mm from Hocine et al. for crack initiation, about half the value found here at rupture.
+
+![Rubber sheet](benchmarks/results/rubber_sheet.png)
+![Finite-strain studies](benchmarks/results/finite_strain_studies.png)
+
 ## Limitations
 
 - 2D, isotropic, static, dead loads, direct solver. No arc-length control: limit points cannot be passed under load control.
-- Finite strain is plane strain only (plane stress follows in phase 4).
+- Finite strain is plane strain, or plane stress for the incompressible neo-Hookean sheet only.
 - F-bar exists for Q4 only and penalises only the volume change at the element centre. Under strong compression or
   bending on coarse meshes J can reach zero at a quadrature point and the load steps stall.
 - The F-bar tangent is not symmetric in general.
@@ -130,3 +166,9 @@ The notched plate in shear, Miehe split (base case l = 0.015 mm, h = l/5):
 - Quasi-static: at unstable growth the released energy is simply lost (about 26 % of the work in tension). The crack
   arrives in one step, its real speed is not described.
 - The staggered scheme needs hundreds of passes per step while the crack grows. Shear runs therefore take long.
+- The rubber is neo-Hookean, without the stiffening of the polymer chains at large stretch. The notches are sharp; Arunachala et al. assume a
+  root radius of 1 mm. Fracture is rate-independent, real SBR is not.
+- The incompressible sheet has no split: compression would also drive a crack. The volumetric split still degrades shear under
+  compression, and there is no F-bar in the fracture elements, so plane strain near nu = 0.5 would lock.
+- At very large strain the staggered scheme can fail after the peak: the notched plate at e = 30 (16 % mean strain) stops at 85 % of its peak force, where
+  broken elements are stretched by a factor of several hundred. `RunFailed` keeps the results up to that point.

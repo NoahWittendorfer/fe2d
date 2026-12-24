@@ -123,15 +123,15 @@ def main():
 
 
 def draw_sheet(ax, mesh, state, title):
-    """Deformed sheet, both halves, elements with d > 0.95 left out"""
+    """Deformed sheet, both halves, loading direction horizontal, elements with d > 0.95 left out"""
     d = state.d[mesh.elems].mean(axis=1)
     x = mesh.nodes + state.u.reshape(-1, 2)
     for corner in (x, np.array([WIDTH, 0]) + x * [-1, 1]):
-        field = PolyCollection(corner[mesh.elems[d < 0.95]], array=d[d < 0.95], cmap="Blues", edgecolors="face",
+        field = PolyCollection(corner[mesh.elems[d < 0.95]][..., ::-1], array=d[d < 0.95], cmap="Blues", edgecolors="face",
                                linewidths=0.1, rasterized=True)
         field.set_clim(0, 1)
         ax.add_collection(field)
-    ax.set(xlim=(-5, 85), ylim=(-5, 265), aspect="equal", title=title, xlabel="x [mm]", ylabel="y [mm]")
+    ax.set(xlim=(-5, 265), ylim=(-5, 85), aspect="equal", title=title, xlabel="y [mm]", ylabel="x [mm]")
     ax.grid(False)
     return field
 
@@ -159,8 +159,8 @@ def plot(outs, rows, mu, Gc):
         axes[2].plot(o["t"], o[key], color=color, label=label)
     axes[2].set(title=f"Energy balance, a = {CALIBRATION} mm", xlabel="displacement [mm]", ylabel="energy [J]")
     axes[2].legend(loc="upper left")
-    field = draw_sheet(axes[3], o["mesh"], o["snapshots"][0], f"Deformed sheet, a = {CALIBRATION} mm, u = {o['snapshots'][0].t:.1f} mm")
-    fig.colorbar(field, ax=axes[3], label="d")
+    field = draw_sheet(axes[3], o["mesh"], o["snapshots"][0], f"Deformed sheet, u = {o['snapshots'][0].t:.1f} mm")
+    fig.colorbar(field, ax=axes[3], label="d", shrink=0.45)
     common.save_figure(fig, "rubber_sheet")
 
 
