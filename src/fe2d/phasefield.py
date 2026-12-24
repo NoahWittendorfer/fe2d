@@ -12,6 +12,7 @@ phase-field equation (Miehe, Hofacker & Welschinger 2010). H is stored at the qu
 import numpy as np
 
 from .assembly import Quadrature, SymmetricAssembler, element_dofs, element_stiffness, gradient_operator
+from .materials.neo_hookean import det
 
 
 class PhaseFieldFracture:
@@ -31,6 +32,10 @@ class PhaseFieldFracture:
     def strain(self, u):
         """H_iJ = u_i,J; the small-strain splits use its symmetric part"""
         return (self.G @ u).reshape(self.quad.dV.shape + (2, 2))
+
+    def J(self, u):
+        """det F, for finite strain"""
+        return det(np.eye(2) + self.strain(u))
 
     def d_q(self, d):
         return d[self.mesh.elems] @ self.quad.N.T

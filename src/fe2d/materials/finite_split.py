@@ -24,7 +24,7 @@ class VolumetricSplit:
     A volume decrease neither drives the crack nor is it degraded. For small strains this is the
     split of Amor, Marigo & Maurini (AmorSplit).
     """
-    convex = False                     # K can become indefinite
+    finite_strain = True
 
     def __init__(self, mu, K):
         self.mu, self.K = mu, K
@@ -47,7 +47,7 @@ class IncompressibleSheet:
     J is the in-plane determinant. Incompressibility gives F_33 = 1/J, and P_33 = 0 determines the
     pressure, so neither appears as an unknown. There is no volumetric energy: W_plus = W.
     """
-    convex = False
+    finite_strain = True
 
     def __init__(self, mu):
         self.mu = mu

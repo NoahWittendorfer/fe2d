@@ -366,8 +366,9 @@ $\mathbf A=g\mathbf A^++\mathbf A^-$ the weak form, the phase-field equation, th
 $\mathcal H=\max W^+$ and the energy balance keep their form. The code is therefore the same (`PhaseFieldFracture`, `StaggeredSolver`);
 only the material differs.
 
-Two things are new in the solver. A Newton step is halved while $J\le0$ at a quadrature point; the prescribed displacement is
-then not reached and the iterate does not count as converged. $\mathbf A$ can be indefinite (geometric stiffness), so $\mathbf K$ is
+Two things are new in the solver. A Newton step is halved until $J$ stays above a tenth of its old value at every quadrature
+point (the crack jump drives broken elements towards $J=0$); the prescribed displacement is then not reached and the iterate does not
+count as converged. $\mathbf A$ can be indefinite (geometric stiffness), so $\mathbf K$ is
 factorised as $\mathbf L\mathbf D\mathbf L^T$ instead of by Cholesky.
 
 ## Plane strain: volumetric split (`VolumetricSplit`)
