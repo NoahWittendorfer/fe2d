@@ -119,7 +119,7 @@ def plot(histories, gammas, sigma):
         left.semilogy(np.arange(1, len(r) + 1), r, marker=marker, color=color, label=name)
     left.set(xlabel="iteration", ylabel="relative residual", title="Full load in one step")
     left.xaxis.get_major_locator().set_params(integer=True)
-    left.legend(loc="upper right")
+    left.legend(loc="center right")
     fine = np.linspace(0, 1, 100)
     for (i, j), exact, name, color, marker in (((0, 1), fine, r"$\sigma_{12}$", common.SERIES[0], "o"),
                                                ((0, 0), fine**2, r"$\sigma_{11}$", common.SERIES[1], "s"),
