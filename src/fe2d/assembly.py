@@ -1,0 +1,94 @@
+"""Batched element integrals and sparse assembly. Notation as in docs/theory.md."""
+import numpy as np
+import scipy.sparse as sp
+
+from .elements import L2, L3
+
+
+class Quadrature:
+    """Isoparametric map evaluated at all quadrature points of all elements.
+
+    N[q, a], dNdX[e, q, a, J], dV[e, q] = det(J) w_q t, X[e, q, J]
+    """
+
+    def __init__(self, mesh, n_points=None, thickness=1.0):
+        element = mesh.element
+        xi, w = element.rule(n_points or element.n_stiffness)
+        X_a = mesh.nodes[mesh.elems]                              # nodal coordinates (e, a, J)
+        dN = element.grad(xi)
+        self.N = element.shape(xi)
+        jacobian = np.einsum("eaJ,qar->eqJr", X_a, dN)            # dX_J / dxi_r
+        det = np.linalg.det(jacobian)
+        if np.any(det <= 0):
+            raise ValueError("det J <= 0 at a quadrature point")
+        self.dNdX = np.einsum("qar,eqrJ->eqaJ", dN, np.linalg.inv(jacobian))
+        self.dV = det * w * thickness
+        self.X = np.einsum("qa,eaJ->eqJ", self.N, X_a)
+
+
+def element_dofs(elems):
+    """DOF = 2 node + i, shape (e, a, i)."""
+    return 2 * elems[:, :, None] + np.arange(2)
+
+
+def displacement_gradient(mesh, quad, u):
+    """H_iJ = u_ai N_a,J, shape (e, q, i, J)."""
+    u_a = u.reshape(-1, 2)[mesh.elems]
+    return np.einsum("eai,eqaJ->eqiJ", u_a, quad.dNdX)
+
+
+def internal_force(mesh, quad, P):
+    """f_ai = int P_iJ N_a,J dV"""
+    f_e = np.einsum("eqiJ,eqaJ,eq->eai", P, quad.dNdX, quad.dV, optimize=True)
+    return assemble_vector(mesh, mesh.elems, f_e)
+
+
+def element_stiffness(quad, A):
+    """K_aibk = int N_a,J A_iJkL N_b,L dV, with A[e, q, i, J, k, L] or constant A[i, J, k, L]"""
+    A = np.broadcast_to(A, quad.dV.shape + (2, 2, 2, 2))
+    AN = np.einsum("eqiJkL,eqbL,eq->eqiJbk", A, quad.dNdX, quad.dV, optimize=True)
+    return np.einsum("eqaJ,eqiJbk->eaibk", quad.dNdX, AN, optimize=True)
+
+
+def stiffness(mesh, quad, A):
+    """Global tangent: element matrices as COO triplets, duplicates summed in CSR."""
+    n_elems, n_a = mesh.elems.shape
+    K_e = element_stiffness(quad, A).reshape(n_elems, 2 * n_a, 2 * n_a)
+    dofs = element_dofs(mesh.elems).reshape(n_elems, 2 * n_a)
+    rows = np.broadcast_to(dofs[:, :, None], K_e.shape)
+    cols = np.broadcast_to(dofs[:, None, :], K_e.shape)
+    return sp.coo_matrix((K_e.ravel(), (rows.ravel(), cols.ravel())),
+                         shape=(mesh.n_dofs, mesh.n_dofs)).tocsr()
+
+
+def assemble_vector(mesh, connectivity, f_e):
+    """Sum element vectors f_e[e, a, i] into the global vector."""
+    return np.bincount(element_dofs(connectivity).ravel(), weights=f_e.ravel(), minlength=mesh.n_dofs)
+
+
+def body_force(mesh, quad, b):
+    """f_ai = int N_a b_i dV for a function b(X) -> (..., 2)"""
+    f_e = np.einsum("qa,eqi,eq->eai", quad.N, b(quad.X), quad.dV, optimize=True)
+    return assemble_vector(mesh, mesh.elems, f_e)
+
+
+def traction(mesh, edge_set, t_bar, thickness=1.0):
+    """f_ai = int N_a t_i dA over a named edge set, for a constant vector or t(X, n).
+
+    n is the outward normal: edges run counter-clockwise around the body, so the tangent
+    (T1, T2) gives n = (T2, -T1).
+    """
+    edges = mesh.edges[edge_set]
+    line = L2 if edges.shape[1] == 2 else L3
+    xi, w = line.rule(line.n_accurate)
+    N, dN = line.shape(xi), line.grad(xi)[..., 0]
+    X_a = mesh.nodes[edges]
+    tangent = np.einsum("qa,eaJ->eqJ", dN, X_a)                   # dX/dxi
+    length = np.linalg.norm(tangent, axis=2)
+    if callable(t_bar):
+        normal = np.stack([tangent[..., 1], -tangent[..., 0]], axis=2) / length[..., None]
+        t_q = t_bar(np.einsum("qa,eaJ->eqJ", N, X_a), normal)
+    else:
+        t_q = np.broadcast_to(np.asarray(t_bar, float), tangent.shape)
+    f_e = np.einsum("qa,eqi,eq->eai", N, t_q, length * w * thickness, optimize=True)
+    return assemble_vector(mesh, edges, f_e)
