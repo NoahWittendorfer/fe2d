@@ -7,11 +7,11 @@ from .assembly import Quadrature, displacement_gradient
 def error_norms(mesh, u, u_exact, grad_exact):
     """|| u - u_h ||_L2 and | u - u_h |_H1 (seminorm), with an accurate quadrature rule."""
     quad = Quadrature(mesh, mesh.element.n_accurate)
-    u_q = np.einsum("qa,eai->eqi", quad.N, u.reshape(-1, 2)[mesh.elems])
+    u_q = np.einsum("qa,eai->eqi", quad.N, u.reshape(-1, 2)[mesh.elems], optimize=True)
     e_u = u_q - u_exact(quad.X)
     e_H = displacement_gradient(mesh, quad, u) - grad_exact(quad.X)
-    return (np.sqrt(np.einsum("eqi,eqi,eq->", e_u, e_u, quad.dV)),
-            np.sqrt(np.einsum("eqiJ,eqiJ,eq->", e_H, e_H, quad.dV)))
+    return (np.sqrt(np.einsum("eqi,eqi,eq->", e_u, e_u, quad.dV, optimize=True)),
+            np.sqrt(np.einsum("eqiJ,eqiJ,eq->", e_H, e_H, quad.dV, optimize=True)))
 
 
 def strain_energy(mesh, quad, material, u):

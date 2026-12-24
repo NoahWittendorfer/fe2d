@@ -17,13 +17,13 @@ class Quadrature:
         X_a = mesh.nodes[mesh.elems]                              # nodal coordinates (e, a, J)
         dN = element.grad(xi)
         self.N = element.shape(xi)
-        jacobian = np.einsum("eaJ,qar->eqJr", X_a, dN)            # dX_J / dxi_r
+        jacobian = np.einsum("eaJ,qar->eqJr", X_a, dN, optimize=True)  # dX_J / dxi_r
         det = np.linalg.det(jacobian)
         if np.any(det <= 0):
             raise ValueError("det J <= 0 at a quadrature point")
-        self.dNdX = np.einsum("qar,eqrJ->eqaJ", dN, np.linalg.inv(jacobian))
+        self.dNdX = dN @ np.linalg.inv(jacobian)             # N_a,J = N_a,r dxi_r/dX_J
         self.dV = det * w * thickness
-        self.X = np.einsum("qa,eaJ->eqJ", self.N, X_a)
+        self.X = np.einsum("qa,eaJ->eqJ", self.N, X_a, optimize=True)
 
 
 def element_dofs(elems):
@@ -34,7 +34,7 @@ def element_dofs(elems):
 def displacement_gradient(mesh, quad, u):
     """H_iJ = u_ai N_a,J, shape (e, q, i, J)."""
     u_a = u.reshape(-1, 2)[mesh.elems]
-    return np.einsum("eai,eqaJ->eqiJ", u_a, quad.dNdX)
+    return np.swapaxes(u_a, 1, 2)[:, None] @ quad.dNdX
 
 
 def internal_force(mesh, quad, P):
