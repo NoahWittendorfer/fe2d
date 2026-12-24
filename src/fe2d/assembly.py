@@ -37,6 +37,20 @@ def displacement_gradient(mesh, quad, u):
     return np.swapaxes(u_a, 1, 2)[:, None] @ quad.dNdX
 
 
+def gradient_operator(mesh, quad):
+    """Sparse matrix G with H = G u, rows ordered as H[e, q, i, J].
+
+    For many evaluations on one mesh: H = G u and f_int = G^T (P dV) are single sparse products.
+    """
+    n_e, n_q, n_a, _ = quad.dNdX.shape
+    dofs = element_dofs(mesh.elems)                                       # (e, a, i)
+    cols = np.broadcast_to(np.swapaxes(dofs, 1, 2)[:, None, :, None, :], (n_e, n_q, 2, 2, n_a))
+    values = np.broadcast_to(np.swapaxes(quad.dNdX, 2, 3)[:, :, None], cols.shape)
+    n_rows = 4 * n_e * n_q
+    return sp.csr_matrix((values.ravel(), cols.ravel(), np.arange(0, n_a * n_rows + 1, n_a)),
+                         shape=(n_rows, mesh.n_dofs))
+
+
 def internal_force(mesh, quad, P):
     """f_ai = int P_iJ N_a,J dV"""
     f_e = np.einsum("eqiJ,eqaJ,eq->eai", P, quad.dNdX, quad.dV, optimize=True)
@@ -69,6 +83,33 @@ def assemble_matrix(mesh, K_e):
 def assemble_vector(mesh, connectivity, f_e):
     """Sum element vectors f_e[e, a, i] into the global vector."""
     return np.bincount(element_dofs(connectivity).ravel(), weights=f_e.ravel(), minlength=mesh.n_dofs)
+
+
+class SymmetricAssembler:
+    """Assembles symmetric matrices of one mesh repeatedly, free DOFs only, upper triangle.
+
+    The CSR pattern and the position of every element entry in it are computed once, so that
+    each assembly is a single weighted bincount.
+    """
+
+    def __init__(self, dofs, n_dofs, free):
+        """dofs[e, m]: global DOFs of element e; free: DOFs that are solved for."""
+        number = np.full(n_dofs, -1)
+        number[free] = np.arange(len(free))
+        m = dofs.shape[1]
+        rows = np.repeat(number[dofs], m, axis=1).ravel()
+        cols = np.tile(number[dofs], (1, m)).ravel()
+        self.used = np.flatnonzero((rows >= 0) & (cols >= rows))
+        keys = rows[self.used] * len(free) + cols[self.used]
+        unique, self.position = np.unique(keys, return_inverse=True)
+        row, self.indices = np.divmod(unique, len(free))
+        self.indptr = np.concatenate([[0], np.cumsum(np.bincount(row, minlength=len(free)))])
+        self.shape = (len(free), len(free))
+
+    def matrix(self, K_e):
+        """K_e[e, ...] with m * m entries per element"""
+        data = np.bincount(self.position, weights=K_e.reshape(-1)[self.used], minlength=len(self.indices))
+        return sp.csr_matrix((data, self.indices, self.indptr), shape=self.shape)
 
 
 def body_force(mesh, quad, b):

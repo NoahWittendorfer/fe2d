@@ -53,8 +53,14 @@ def corner_areas(mesh):
 
 # --- structured Q4 meshes -------------------------------------------------------------------
 def rectangle(nx, ny, lx=1.0, ly=1.0):
-    """nx x ny Q4 elements on [0, lx] x [0, ly]; node (i, j) has number j (nx + 1) + i."""
-    x, y = np.meshgrid(np.linspace(0, lx, nx + 1), np.linspace(0, ly, ny + 1))
+    """nx x ny Q4 elements on [0, lx] x [0, ly]"""
+    return tensor_product(np.linspace(0, lx, nx + 1), np.linspace(0, ly, ny + 1))
+
+
+def tensor_product(x, y):
+    """Q4 mesh with the grid lines x_i and y_j; node (i, j) has number j (nx + 1) + i."""
+    nx, ny = len(x) - 1, len(y) - 1
+    x, y = np.meshgrid(x, y)
     number = np.arange((nx + 1) * (ny + 1)).reshape(ny + 1, nx + 1)
     elems = np.stack([number[:-1, :-1], number[:-1, 1:], number[1:, 1:], number[1:, :-1]], axis=2)
     edges = {
@@ -64,6 +70,40 @@ def rectangle(nx, ny, lx=1.0, ly=1.0):
         "left": np.stack([number[1:, 0], number[:-1, 0]], axis=1),
     }
     return Mesh(np.stack([x.ravel(), y.ravel()], axis=1), elems.reshape(-1, 4), Q4, edges)
+
+
+def graded_line(start, a, b, end, h, growth=1.2):
+    """Grid lines on [start, end] with spacing h in [a, b] and growing spacing outside.
+
+    The spacings outside are a geometric series with ratio <= growth, scaled to fit exactly.
+    """
+    def outside(length):
+        if length <= 1e-12:
+            return np.zeros(0)
+        n = int(np.ceil(np.log(1 + length / h * (growth - 1) / growth) / np.log(growth)))
+        steps = h * growth**np.arange(1, n + 1)
+        return np.cumsum(steps * length / steps.sum())
+
+    inner = np.linspace(a, b, round((b - a) / h) + 1)
+    lines = np.concatenate([a - outside(a - start)[::-1], inner, b + outside(end - b)])
+    lines[0], lines[-1] = start, end                         # exact in spite of rounding
+    return lines
+
+
+def cut(mesh, y, x_tip):
+    """Sharp notch along the grid line y for x < x_tip: the nodes on it are doubled and the
+    elements above get the copies. The tip node is shared."""
+    on_line = np.abs(mesh.nodes[:, 1] - y) < 1e-9
+    split = np.flatnonzero(on_line & (mesh.nodes[:, 0] < x_tip - 1e-9))
+    copy = np.arange(mesh.n_nodes)
+    copy[split] = mesh.n_nodes + np.arange(len(split))
+
+    def relabel(connectivity):
+        above = mesh.nodes[connectivity].mean(axis=1)[:, 1] > y
+        return np.where(above[:, None], copy[connectivity], connectivity)
+
+    edges = {name: relabel(e) for name, e in mesh.edges.items()}
+    return Mesh(np.vstack([mesh.nodes, mesh.nodes[split]]), relabel(mesh.elems), mesh.element, edges)
 
 
 def distorted_square(n, amplitude=0.25, seed=0):

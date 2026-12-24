@@ -1,10 +1,13 @@
 """Shared benchmark helpers: import path, plot style, CSV and figure output."""
 import csv
+import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+for _name in ("MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+    os.environ.setdefault(_name, "2")          # more threads were slower for these problem sizes
 sys.stdout.reconfigure(encoding="utf-8")      # Greek letters on a Windows console
 
 import matplotlib  # noqa: E402

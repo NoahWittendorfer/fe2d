@@ -1,5 +1,6 @@
 """Dirichlet conditions by elimination and sparse direct solution."""
 import numpy as np
+import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 
 try:
@@ -41,6 +42,31 @@ def solve_sparse(K, f, backend="auto"):
     if backend == "scipy":
         return spla.splu(K.tocsc()).solve(f)
     raise ValueError(f"unknown backend {backend!r}")
+
+
+class SPDSolver:
+    """Repeated direct solution with symmetric positive definite matrices of one sparsity pattern.
+
+    The matrix is passed as its upper triangle in CSR format. PARDISO keeps the fill-in
+    reducing ordering of the first call and only repeats the numerical factorisation.
+    """
+
+    def __init__(self, backend="auto"):
+        if backend == "auto":
+            backend = "pardiso" if pypardiso is not None else "scipy"
+        self.backend = backend
+        self._solver = None
+
+    def solve(self, U, f):
+        if self.backend == "scipy":
+            K = U + sp.triu(U, 1).T
+            return spla.splu(K.tocsc(), permc_spec="MMD_AT_PLUS_A", options={"SymmetricMode": True}).solve(f)
+        if self._solver is None:
+            self._solver = pypardiso.PyPardisoSolver(mtype=2)
+            self._solver.set_phase(13)       # ordering, factorisation, solution
+        x = self._solver._call_pardiso(U, f[:, None])[:, 0]
+        self._solver.set_phase(23)           # factorisation, solution
+        return x
 
 
 def solve_linear(K, f_ext, bc, backend="auto"):
