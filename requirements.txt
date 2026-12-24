@@ -1,0 +1,10 @@
+numpy
+scipy
+matplotlib
+meshio
+gmsh
+pytest
+# optional, faster direct solver (SciPy fallback exists)
+pypardiso
+# tests only: independent cross-check, never imported by src/
+scikit-fem

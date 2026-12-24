@@ -1,0 +1,59 @@
+# fe2d: conventions
+
+2D nonlinear finite elements from scratch. Phases: (1) linear elasticity,
+(2) finite-strain hyperelasticity, (3) small-strain phase-field fracture,
+(4) finite-strain phase-field fracture. A phase starts only after the previous
+one is validated and the user has given the go-ahead.
+
+## Rules
+- No FE library in `src/`. scikit-fem only in `tests/`, as a cross-check.
+- No Python loop over elements in `src/`: batched einsum, then COO to CSR.
+- Never tune parameters, tolerances or reference values to pass a test. Find the
+  cause or report the discrepancy.
+- Reference values carry their source. Mark them "unverified" if the original
+  paper was not read.
+- Code mirrors the equations in `docs/theory.md`, with the same symbols.
+- Commit after every working step.
+
+## Units
+mm, kN, kN/mm^2 (= GPa); energy kN mm; Gc in kN/mm. Dimensionless benchmarks
+(patch test, manufactured solution, linear Cook) say so in the script.
+
+## Indices and arrays
+- Batched arrays: element `e`, quadrature point `q`, node `a, b`, spatial `i, j, k, l`,
+  material `J, L`, in this order, e.g. `dNdX[e, q, a, J]`, `P[e, q, i, J]`,
+  `A[e, q, i, J, k, L]`.
+- `H[i, J] = du_i/dX_J`, deformation gradient `F = I + H`.
+- One element kernel for all phases: `f_aI = int P_iJ N_a,J dV`,
+  `K = int N_a,J A_iJkL N_b,L dV`. Linear elasticity is `P = sigma`, `A = C`.
+
+## DOF numbering
+Displacement: `dof = 2 * node + i`, i = 0 (x), 1 (y). The phase field (phase 3) is
+a separate vector with `dof = node`.
+
+## Voigt order
+`(11, 22, 12)` with engineering shear `gamma_12 = 2 eps_12`. The 33 components are
+stored separately (`sigma_33` in plane strain, `eps_33` in plane stress).
+Voigt is used for output and theory only, not in the element kernel.
+
+## Sign conventions
+- Tension positive. Nodes counter-clockwise, so `det J > 0`.
+- Residual `R = f_int - f_ext`. Reactions are `R` at the Dirichlet DOFs, i.e. the
+  force the support exerts on the body.
+- Dirichlet conditions by elimination, never by penalty.
+- Tractions are per undeformed area; thickness `t` multiplies all integrals.
+
+## Phase-field length scale (phases 3, 4)
+AT2: `gamma = d^2/(2 l) + l/2 |grad d|^2`, so the 1D profile is `exp(-|x|/l)`.
+`d = 0` intact, `d = 1` broken, `g(d) = (1-d)^2 + k`. Use `h <= l/5` along the
+crack path. History field `H` is updated from the last converged load step.
+
+## Reference elements
+Q4/Q8 on `[-1,1]^2`, corners counter-clockwise from (-1,-1), then the midsides of
+edges 1-2, 2-3, 3-4, 4-1 (same order as gmsh and VTK). T3 on (0,0), (1,0), (0,1).
+
+## Commands (virtual environment active)
+- `pip install -r requirements.txt`
+- `python -m pytest`            fast tests
+- `python -m pytest -m slow`    long benchmarks
+- `python benchmarks/<name>.py` one benchmark; plot and CSV go to `benchmarks/results/`
