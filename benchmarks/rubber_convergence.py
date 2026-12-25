@@ -7,6 +7,7 @@ Single runs check the tolerance, and the reference G(a, u) is computed with two 
 Two more quantities show where the difference comes from: the force at u = 36 mm, before the crack grows, against
 the sharp crack, and the effective crack length a_eff at the last step before rupture, i.e. the sharp crack with the
 same force F(a_eff, u) = F. a_eff also contains the softening by diffuse damage; it is a diagnosis, not a measurement.
+The discrete toughness itself is measured in the broken ligament, for l = 1 and 0.5 mm.
 Finished runs are read from rubber_conv_*.csv; delete these files to compute them again. About 2 h in total.
 """
 from concurrent.futures import ProcessPoolExecutor
@@ -17,6 +18,8 @@ from scipy.interpolate import CubicSpline
 import _common as common
 import notched_plate as plate
 import rubber_sheet as rubber
+from fe2d.materials.finite_split import IncompressibleSheet
+from fe2d.phasefield import PhaseFieldFracture
 
 A = 28
 U_BEFORE = 36.0                                                       # mm, all runs still without a crack
@@ -53,18 +56,39 @@ def effective_crack(u, F, curves, mu):
     return a[0], -energy(a[0], 1) / (2 * rubber.THICKNESS)
 
 
+def toughness(l, ratio, mu, Gc, parts=((29, 32), (32, 37))):
+    """Surface energy per area / Gc of the broken ligament for x in each part, |y - 100 mm| < 6 l"""
+    out = rubber.simulate(A, mu, Gc, h=l / ratio, l=l, stop=plate.broken)
+    mesh, d = out["mesh"], out["state"].d
+    problem = PhaseFieldFracture(mesh, IncompressibleSheet(mu), Gc, l, thickness=rubber.THICKNESS)
+    energy = 0.5 * np.einsum("ea,eab,eb->e", d[mesh.elems], problem.K_gamma, d[mesh.elems])
+    x, y = np.moveaxis(mesh.nodes[mesh.elems], 2, 0)
+    result = []
+    for left, right in parts:
+        inside = (x.min(axis=1) > left - 1e-9) & (x.max(axis=1) < right + 1e-9)
+        width = x[inside].max() - x[inside].min()
+        near = inside & (np.abs(y.mean(axis=1) - rubber.HEIGHT / 2) < 6 * l)
+        result.append(energy[near].sum() / (width * rubber.THICKNESS * Gc))
+    return result
+
+
 def main():
     mu, Gc = np.loadtxt(common.RESULTS / "rubber_sheet_calibration.csv", delimiter=",", skiprows=1) / 1e3
     with ProcessPoolExecutor(3) as pool:
         cases = sorted({*MAIN, *DEFAULT, *CHECKS})                    # the longest first
         runs = {case: pool.submit(run, case, mu, Gc) for case in cases}
+        measured = {case: pool.submit(toughness, *case, mu, Gc) for case in ((1.0, 3), (0.5, 3), (1.0, 5))}
         elastic = {(a, h): pool.submit(rubber.elastic_sheet, a, 60.0, h)
                    for h in (0.5, 0.25) for a in (A - 1.0, A - 0.5, A, A + 0.5, A + 1.0)}
         sharp = [pool.submit(rubber.elastic_sheet, a, 60.0) for a in LENGTHS]
         elastic = {key: job.result() for key, job in elastic.items()}
         sharp = [job.result() for job in sharp]
+        measured = {case: job.result() for case, job in measured.items()}
         runs = {case: job.result() for case, job in runs.items()}
 
+    print("\nmeasured toughness / Gc at x = 29-32 mm (next to the notch) and 32-37 mm, expected 1 + h/(2l)")
+    for (l, ratio), values in measured.items():
+        print(f"  l = {l:3g} mm, h = l/{ratio}: {values[0]:.3f}, {values[1]:.3f}, expected {1 + 0.5 / ratio:.3f}")
     print("\nrupture by Griffith with the discrete toughness, h = l/3 and l/5")
     griffith = {}
     for h in (0.5, 0.25):

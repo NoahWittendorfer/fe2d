@@ -23,6 +23,7 @@ Python 3.11+, also on Windows, inside a virtual environment:
     python benchmarks/rubber_sheet.py      # about 8 min
     python benchmarks/finite_strain_studies.py  # about 15 min, needs the CSV of rubber_sheet.py
     python benchmarks/rubber_length_scale.py    # about 25 min, needs the CSV of rubber_sheet.py
+    python benchmarks/rubber_convergence.py     # about 2 h, about 3 min with the stored rubber_conv_*.csv
     python -m pytest -m slow             # about 5 min
 
 ## Results
@@ -134,7 +135,7 @@ elastic runs and Griffith's criterion. The other four rows are predictions. Rupt
 - **The trend with a is predicted, but every sheet breaks 5 to 12 % too early,** the calibration sheet included. Gc was calibrated with
   a sharp crack; the phase-field sheet with l = 1 mm softens around the notch tip and breaks before G reaches Gc. Gc was not refitted to hide this.
 - **Influence of l** (a = 28 mm, h = l/5): l = 2 / 1 / 0.5 mm breaks 18.1 / 13.2 / 8.5 % before Griffith's criterion with the discrete toughness
-  Gc (1 + h/(2l)). The difference falls with l; that it vanishes is not shown.
+  Gc (1 + h/(2l)). The difference falls with l; for smaller l see the convergence study below.
 - **Influence of h** (l = 1 mm): rupture at 40.57 / 39.28 / 38.20 / 37.38 mm for h = l/2, l/3, l/5, l/10. Relative to Griffith with the discrete
   toughness that is a constant 13 to 14 %, so the mesh acts through the toughness only. The good agreement of the coarse mesh with the test (41.77 mm) is accidental.
 - **The test data themselves** do not have one Gc: the energy release rate at the measured rupture is 2.00, 2.16, 2.43, 2.29, 2.15 N/mm, within 11 % of the mean.
@@ -152,16 +153,44 @@ elastic runs and Griffith's criterion. The other four rows are predictions. Rupt
 
 - All sheets break later and lie closer to the test: peak force within 3.3 %, rupture 0.7 to 8.5 % too early.
 - **This is not convergence to the test.** Two errors partly cancel: the finite l lets the sheet break too early, the discrete toughness 1.1 Gc
-  too late. If the sheets approach Griffith with 1.1 Gc for l -> 0 at fixed h/l, they will overshoot the test for a = 12, 16, 24 and 28 mm
+  too late (see the convergence study below for a = 28 mm). If the sheets approach Griffith with 1.1 Gc for l -> 0 at fixed h/l, they will overshoot the test for a = 12, 16, 24 and 28 mm
   (by 2 to 11 %). l = 0.5 mm is therefore no better founded than l = 1 mm; choosing it for its agreement would be a calibration of l.
+
+**Convergence for l -> 0**, a = 28 mm, h = l/3, tolerance 1e-4 on d, mu and Gc unchanged. Griffith's criterion with the discrete toughness
+1.167 Gc gives 45.35 mm (other elastic mesh or difference in a: 45.33 to 45.41 mm).
+
+| l [mm] | Rupture [mm] | Against Griffith | Force at u = 36 mm against the sharp crack | a_eff - a [mm] | G(a_eff) / (1.167 Gc) |
+|---|---|---|---|---|---|
+| 2 | 36.65 | -19.2 % | -11.6 % | 5.05 | 0.89 |
+| 1 | 39.23 | -13.5 % | -6.2 % | 4.51 | 0.98 |
+| 0.5 | 41.13 | -9.3 % | -3.6 % | 2.78 | 0.96 |
+| 0.25 | 43.23 | -4.7 % | -2.1 % | 2.70 | 1.05 |
+| 0.125 | 44.85 | -1.1 % | -1.2 % | 1.91 | 1.08 |
+
+- **Before cracking the solution converges to the sharp crack:** halving l divides the error of the force at u = 36 mm by 1.9, 1.7, 1.7, 1.7
+  (order about 0.8 in l).
+- **The rupture displacement comes within 1.1 % of Griffith, but convergence to it is not shown.** The increments per halving are 2.57, 1.91, 2.10
+  and 1.63 mm; the last one is three times the remaining 0.49 mm. The next halving may well overshoot.
+- **Why the sheets break early:** a_eff is the length of the sharp crack with the same force at the last step before rupture. With a_eff instead of a, Griffith's
+  criterion holds within about 5 % for l = 1 to 0.25 mm and 8 % for l = 0.125 mm. a_eff also contains the softening by diffuse damage, so this is a diagnosis,
+  not a proof.
+- **The reference is less certain than its digits.** The surface energy per area in the broken ligament (l = 1 and 0.5 mm) is 1.18 and 1.17 Gc for x = 32-37 mm, but
+  1.21 Gc next to the notch (x = 29-32 mm), 3.7 % above 1 + h/(2l). With 1.21 Gc Griffith gives about 46.2 mm and l = 0.125 mm would lie 3 % below.
+- **Tolerance on d:** 1e-5 instead of 1e-4 changes the rupture by at most 0.06 mm. The default 1e-3 breaks up to 0.53 mm later (l = 0.5 mm), so the rupture
+  displacements computed with the default carry an error of up to 1.3 % from the tolerance.
+- The sequence with h = l/5 (l = 1, 0.5, 0.25 mm: -13.1, -8.4, -3.9 %) shows the same trend. From l = 0.25 mm on the sheet breaks later than in the
+  test (41.77 mm): with this Gc and this mesh ratio the agreement at l = 0.5 mm is a coincidence of two errors, as stated above.
 
 ![Rubber sheet](benchmarks/results/rubber_sheet.png)
 ![Rubber sheet, l = 0.5 mm](benchmarks/results/rubber_length_scale.png)
+![Convergence for l -> 0](benchmarks/results/rubber_convergence.png)
 ![Finite-strain studies](benchmarks/results/finite_strain_studies.png)
 
 ## Limitations
 
 - 2D, isotropic, static, dead loads, direct solver. No arc-length control: limit points cannot be passed under load control.
+- Convergence of the rupture displacement to Griffith's criterion for l -> 0 is not shown. At practical l (0.5 to 1 mm) the rubber sheet breaks 8 to 13 %
+  before Griffith; Gc from a sharp-crack analysis and a finite l do not match.
 - Finite strain is plane strain, or plane stress for the incompressible neo-Hookean sheet only.
 - F-bar exists for Q4 only and penalises only the volume change at the element centre. Under strong compression or
   bending on coarse meshes J can reach zero at a quadrature point and the load steps stall.
