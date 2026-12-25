@@ -68,6 +68,12 @@ Voigt is used for output and theory only, not in the element kernel.
 - Energy balance is recorded in every run: `work - elastic - surface + history` is zero before the
   crack grows and may only increase, at crack jumps. `history` is the surplus of the history field.
 
+## Application (`src/fe2d_app`)
+- Input in mm, N, MPa, Gc in N/mm; `model.py` converts to kN and kN/mm^2 at the border. Everything sent to the window is in mm, N, MPa.
+- `shapes.py` geometry and mesh, `model.py` calculation, `engine.py` subprocess (can be stopped), `server.py` HTTP on 127.0.0.1 only,
+  `static/` window without external libraries. No solver code there; the solver does not know the application.
+- Hints about accuracy shown in the window must be backed by a documented check.
+
 ## Reference elements
 Q4/Q8 on `[-1,1]^2`, corners counter-clockwise from (-1,-1), then the midsides of
 edges 1-2, 2-3, 3-4, 4-1 (same order as gmsh and VTK). T3 on (0,0), (1,0), (0,1).
@@ -76,4 +82,5 @@ edges 1-2, 2-3, 3-4, 4-1 (same order as gmsh and VTK). T3 on (0,0), (1,0), (0,1)
 - `pip install -r requirements.txt`
 - `python -m pytest`            fast tests
 - `python -m pytest -m slow`    long tests (about 5 min)
+- `python -m fe2d_app`         the application; `--no-window --port N` for development
 - `python benchmarks/<name>.py` one benchmark, fracture 10 min to 1 h; plot and CSV go to `benchmarks/results/`

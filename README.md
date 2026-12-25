@@ -4,6 +4,23 @@
 hyperelasticity, phase-field fracture at small and at finite strain. Conventions: [CONVENTIONS.md](CONVENTIONS.md). Derivations:
 [docs/theory.md](docs/theory.md).
 
+## Application
+
+![The application](docs/app.png)
+
+    pip install -e .
+    python -m fe2d_app              # opens the window
+    python -m fe2d_app --shortcut   # puts a shortcut on the desktop (Windows)
+
+Choose a shape (beam, tapered beam, plate with a hole, L-bracket, notched plate), a material, supports and loads, and press
+*Calculate*. Three calculations: small deformation, large deformation, crack growth. Results: coloured stresses and displacements on the
+deformed part, support forces, force-displacement curve, every load step; export as PNG, CSV and VTU (ParaView). *Examples* holds six
+ready projects. Input is in mm, N, MPa and N/mm (Gc).
+
+The application runs only on this computer: a small web server on 127.0.0.1 and a window of Chrome, Edge or the default browser. It
+ends when the window is closed. `src/fe2d_app/` contains no mechanics of its own beyond load assembly and stress output;
+`tests/test_app_model.py` compares it with beam theory, the exact uniaxial solution of the rubber sheet and direct calls of the solver.
+
 ## Install and run
 
 Python 3.11+, also on Windows, inside a virtual environment:
@@ -216,5 +233,10 @@ elastic runs and Griffith's criterion. The other four rows are predictions. Rupt
   root radius of 1 mm. Fracture is rate-independent, real SBR is not.
 - The incompressible sheet has no split: compression would also drive a crack. The volumetric split still degrades shear under
   compression, and there is no F-bar in the fracture elements, so plane strain near nu = 0.5 would lock.
+- A crack starts too late from a notch that is only a slit in the mesh (d = 0 on its faces). Acrylic plate of the application (100 x 100 mm,
+  a = 50 mm, plane strain, h = l/5): Griffith 0.133 mm (0.139 mm with 1.1 Gc), calculated break at 0.165 to 0.167 mm for l = 3 and 1.5 mm. With d = 1
+  on the notch faces the crack starts at about 0.135 to 0.14 mm. The application and the benchmarks use the undamaged slit.
+- The application has five fixed shapes, one part, one material, and crack growth only with prescribed displacements. A rubber sheet in the
+  application is incompressible.
 - At very large strain the staggered scheme can fail after the peak: the notched plate at e = 30 (16 % mean strain) stops at 85 % of its peak force, where
   broken elements are stretched by a factor of several hundred. `RunFailed` keeps the results up to that point.

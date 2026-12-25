@@ -13,8 +13,14 @@ dependencies = ["numpy", "scipy", "matplotlib", "meshio", "gmsh"]
 fast = ["pypardiso"]
 test = ["pytest", "scikit-fem"]
 
+[project.scripts]
+fe2d = "fe2d_app.__main__:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+fe2d_app = ["static/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "benchmarks"]

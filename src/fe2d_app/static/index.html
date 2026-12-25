@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fe2d</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <span class="logo"><img src="icon.svg" alt="" width="26" height="26">fe2d</span>
+  <label class="title"><span class="sr">Project name</span><input id="name" spellcheck="false" autocomplete="off"></label>
+  <nav>
+    <div class="menu"><button id="examples" aria-haspopup="true" aria-expanded="false">Examples</button><div id="exampleList" class="pop" hidden></div></div>
+    <button id="open">Open</button><button id="save">Save</button>
+    <button id="theme" aria-label="Switch between light and dark"></button>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </nav>
+</header>
+<main>
+  <aside class="panel input" aria-label="Input">
+    <form id="form" autocomplete="off" novalidate>
+      <section><h2>Shape</h2><div id="shapes" class="shapes" role="radiogroup" aria-label="Shape"></div><div id="shapeFields" class="fields"></div></section>
+      <section><h2>Calculation</h2><div id="analysis" class="choices" role="radiogroup" aria-label="Calculation"></div><div id="analysisFields"></div></section>
+      <section><h2>Material</h2><div id="material"></div></section>
+      <section><h2>Supports and loads</h2><p class="hint">Click an edge in the drawing or choose it here.</p><div id="edges"></div></section>
+      <section><h2>Mesh</h2><div id="mesh"></div></section>
+    </form>
+    <div class="run">
+      <p id="message" role="alert" hidden></p>
+      <div id="progress" hidden><div class="track"><i></i></div><p id="progressText" role="status"></p></div>
+      <button id="calculate" class="primary">Calculate</button>
+    </div>
+  </aside>
+  <div class="stage" id="stage">
+    <canvas id="paper"></canvas><canvas id="gl"></canvas><canvas id="overlay" tabindex="0" aria-label="Drawing of the part. Drag to move, scroll to zoom."></canvas>
+    <div class="tools top">
+      <div class="segments" role="tablist" id="view"><button role="tab" data-view="model">Model</button><button role="tab" data-view="result" disabled>Results</button></div>
+      <div id="resultTools" class="group" hidden>
+        <label><span class="sr">Shown quantity</span><select id="field"></select></label>
+        <label class="warp"><span>Deformation</span><input id="warp" type="range" min="0" max="100" step="1"><output id="warpText"></output></label>
+        <button id="trueScale" class="quiet" title="Show the real size of the deformation">1 : 1</button>
+      </div>
+      <button id="fit" class="quiet right">Fit</button>
+    </div>
+    <div id="legend" class="legend" hidden><p id="legendTitle"></p><div class="scale"><canvas id="ramp" width="14" height="200"></canvas><div id="ticks"></div></div>
+      <label class="check"><input type="checkbox" id="showBands">Colour bands</label>
+      <label class="check"><input type="checkbox" id="showMesh">Mesh lines</label>
+      <label class="check" id="cutLabel"><input type="checkbox" id="showCut">Open crack</label>
+      <label class="limit">Upper limit <input id="limit" inputmode="decimal" placeholder="auto"></label></div>
+    <p id="stale" class="stale" hidden>The input has changed since this result. Calculate again to update it.</p>
+    <div id="player" class="player" hidden><button id="play" aria-label="Play">▶</button><input id="step" type="range" min="0" value="0" step="1" aria-label="Load step"><output id="stepText"></output></div>
+    <div id="tip" class="tip" hidden></div>
+    <p id="grid" class="grid"></p>
+  </div>
+  <aside class="panel output" aria-label="Results" id="output"></aside>
+</main>
+<script src="render.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
