@@ -41,17 +41,18 @@ def rupture(u, F):
     return np.interp(-F[i] / 2, -F[i:], u[i:])
 
 
-def sheet(a, h, growth=1.3):
-    """Left half, tensor-product mesh with spacing h within 3 mm of the ligament, notch at mid-height"""
-    n = int(np.ceil(3 / h))
+def sheet(a, h, growth=1.3, band=3.0):
+    """Left half, tensor-product mesh with spacing h within `band` of the ligament, notch at mid-height"""
+    n = int(np.ceil(band / h))
     x = fm.graded_line(0, a - n * h, a, a, h, growth)
     x = np.concatenate([x, np.linspace(a, WIDTH / 2, round((WIDTH / 2 - a) / h) + 1)[1:]])
     y = fm.graded_line(0, HEIGHT / 2 - n * h, HEIGHT / 2 + n * h, HEIGHT, h, growth)
     return fm.cut(fm.tensor_product(x, y), HEIGHT / 2, a)
 
 
-def simulate(a, mu, Gc, h=L / 5, l=L, t_end=80.0, step=2.0, min_step=0.02, stop=None, snapshots=(), **options):
-    mesh = sheet(a, h)
+def simulate(a, mu, Gc, h=L / 5, l=L, t_end=80.0, step=2.0, min_step=0.02, stop=None, snapshots=(), band=3.0,
+             **options):
+    mesh = sheet(a, h, band=band)
     problem = PhaseFieldFracture(mesh, IncompressibleSheet(mu), Gc, l, thickness=THICKNESS)
     bottom, top = mesh.node_set("bottom"), mesh.node_set("top")
     bc = Dirichlet().fix(bottom, 0).fix(bottom, 1).fix(top, 0).fix(top, 1, 1.0).fix(mesh.node_set("right"), 0)
@@ -63,9 +64,9 @@ def simulate(a, mu, Gc, h=L / 5, l=L, t_end=80.0, step=2.0, min_step=0.02, stop=
     return out | dict(mesh=mesh, state=result.state, snapshots=result.snapshots)
 
 
-def elastic_sheet(a, t_end=80.0):
+def elastic_sheet(a, t_end=80.0, h=0.5):
     """Curves for mu = 1 without damage (Gc -> infinity). F and the energy are proportional to mu."""
-    out = simulate(a, 1.0, 1e9, h=0.5, t_end=t_end)
+    out = simulate(a, 1.0, 1e9, h=h, t_end=t_end)
     return out["t"], out["force"], out["elastic"]
 
 
