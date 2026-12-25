@@ -1,17 +1,24 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "fe2d"
 version = "0.1.0"
 description = "2D nonlinear finite elements: hyperelasticity and phase-field fracture"
+readme = "README.md"
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Noah Wittendorfer" }]
 dependencies = ["numpy", "scipy", "matplotlib", "meshio", "gmsh"]
 
 [project.optional-dependencies]
-fast = ["pypardiso"]
+fast = ["pypardiso; sys_platform != 'darwin' and (platform_machine == 'AMD64' or platform_machine == 'x86_64')"]
 test = ["pytest", "scikit-fem"]
+
+[project.urls]
+Repository = "https://github.com/NoahWittendorfer/fe2d"
 
 [project.scripts]
 fe2d = "fe2d_app.__main__:main"

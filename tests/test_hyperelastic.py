@@ -7,9 +7,9 @@ from fe2d import mesh as fm
 from fe2d.elements import Q4, Q8, T3
 from fe2d.hyperelastic import FBar, TotalLagrangian
 from fe2d.materials.elastic import LinearElastic
-from fe2d.materials.neo_hookean import NeoHookean, NeoHookeanSplit, cauchy_stress, det
+from fe2d.materials.neo_hookean import InvertedElement, NeoHookean, NeoHookeanSplit, cauchy_stress, det
 from fe2d.solvers.linear import Dirichlet
-from fe2d.solvers.newton import solve_nonlinear
+from fe2d.solvers.newton import StepFailed, line_search, solve_nonlinear
 
 MU, LAM = 80.0, 120.0
 MATERIAL = NeoHookean(MU, LAM)
@@ -189,6 +189,18 @@ def test_failure_is_reported():
     left = problem.mesh.node_set("left")
     with pytest.raises(RuntimeError, match="load step below"):
         solve_nonlinear(problem, f, Dirichlet().fix(left, 0).fix(left, 1), step=0.5, min_step=1e-3)
+
+
+def test_line_search_reports_inverted_elements_between_admissible_states():
+    """J > 0 at s = 0 and s = 1, J <= 0 in between: the step must be cut back, not end the run"""
+    class Problem:
+        def force(self, u):
+            if u[0] < 1:
+                raise InvertedElement
+            return np.array([5.0])
+
+    with pytest.raises(StepFailed):
+        line_search(Problem(), np.zeros(1), np.ones(1), np.array([-1.0]), np.zeros(1), np.array([0]))
 
 
 def test_residual_against_scikit_fem():

@@ -50,7 +50,10 @@ def line_search(problem, u, du, R_0, f, free, eta=0.8, max_evaluations=10):
         if abs(G) <= eta * abs(G_0) or G_a * G_b > 0:   # good enough, or no zero in between
             break
         s = (s_a * G_b - s_b * G_a) / (G_b - G_a)
-        R = residual(s)
+        try:
+            R = residual(s)
+        except InvertedElement as error:                # J > 0 at both ends does not exclude J <= 0 in between
+            raise StepFailed("J <= 0 inside the search interval") from error
         G = du[free] @ R[free]
         if G * G_b < 0:
             s_a, G_a = s_b, G_b

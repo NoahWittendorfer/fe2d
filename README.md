@@ -23,7 +23,8 @@ ends when the window is closed. `src/fe2d_app/` contains no mechanics of its own
 
 ## Install and run
 
-Python 3.11+, also on Windows, inside a virtual environment:
+Python 3.11+, inside a virtual environment. Tested on Windows only. The fast solver PARDISO is installed on Windows and Linux with an
+x86-64 processor; elsewhere the slower SciPy solver is used:
 
     pip install -r requirements.txt
     python -m pytest                     # fast tests
@@ -240,3 +241,14 @@ elastic runs and Griffith's criterion. The other four rows are predictions. Rupt
   application is incompressible.
 - At very large strain the staggered scheme can fail after the peak: the notched plate at e = 30 (16 % mean strain) stops at 85 % of its peak force, where
   broken elements are stretched by a factor of several hundred. `RunFailed` keeps the results up to that point.
+
+## License
+
+[MIT](LICENSE), copyright 2026 Noah Wittendorfer. Exceptions in `benchmarks/reference/`:
+
+- `miehe2010_*_phasefieldx.csv` come from [PhaseFieldX](https://github.com/CastillonMiguel/phasefieldx), MIT, copyright 2023 Miguel Castillón
+  ([licence text](benchmarks/reference/LICENSE-PhaseFieldX.txt)).
+- `hocine2002_dent_arunachala2023.csv` holds measured values of Hocine et al. (2002), read from a figure of Arunachala et al. (2023), see above.
+  Cite these papers if you use the data.
+
+The dependencies are installed separately and have their own licences, for example gmsh (AGPL) and Intel MKL (used by pypardiso).
